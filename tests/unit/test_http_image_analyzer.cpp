@@ -16,6 +16,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <fstream>
 
 namespace {
@@ -193,6 +194,142 @@ TEST_CASE("Chat transport preserves Retry-After and obeys custom endpoint timeou
         server.respond = [](const auto&) -> std::optional<ChatCompletionTestServer::Reply> { return std::nullopt; };
         CHECK_THROWS_AS(server.run([&] { return transport.complete("{}"); }), std::runtime_error);
     }
+}
+
+TEST_CASE("HTTP vision applies the connection's thinking budget to both requests", "[http-vision][thinking-budget]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    const int budget = GENERATE(0, 2048);
+    endpoint.thinking_budget_tokens = budget;
+    HttpImageAnalyzer analyzer(endpoint);
+    const auto path = write_image(temp);
+    server.run([&] { return analyzer.analyze(path); });
+    REQUIRE(server.requests.size() == 2);
+    CHECK(server.requests[0].json.value("max_tokens").toInt() == (budget > 0 ? 2731 : 512));
+    CHECK(server.requests[1].json.value("max_tokens").toInt() == (budget > 0 ? 2731 : 128));
+    for (const auto& request : server.requests) {
+        CHECK(request.json.contains("reasoning_budget_tokens") == (budget > 0));
+        CHECK(request.json.value("reasoning_budget_tokens").toInt() == budget);
+    }
+}
+
+TEST_CASE("HTTP vision applies the connection's thinking level to both requests", "[http-vision][thinking-level]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    const std::string level = GENERATE("", "none", "low", "medium", "high");
+    INFO(level);
+    endpoint.thinking_budget_tokens = 2048;
+    endpoint.thinking_level = level;
+    HttpImageAnalyzer analyzer(endpoint);
+    const auto path = write_image(temp);
+    server.run([&] { return analyzer.analyze(path); });
+    REQUIRE(server.requests.size() == 2);
+    const bool off = level == "none";
+    CHECK(server.requests[0].json.value("max_tokens").toInt() == (off ? 512 : 2731));
+    CHECK(server.requests[1].json.value("max_tokens").toInt() == (off ? 128 : 2731));
+    for (const auto& request : server.requests) {
+        CHECK(request.json.contains("reasoning_effort") == !level.empty());
+        CHECK(request.json.value("reasoning_effort").toString() == QString::fromStdString(level));
+        CHECK(request.json.contains("reasoning_budget_tokens") == !off);
+    }
+}
+
+TEST_CASE("HTTP vision transcribes a rendered page in one request at its own size", "[http-vision][transcription]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    const auto [level, budget, max_tokens] = GENERATE(table<std::string, int, int>({
+        {"", 0, 2048}, {"none", 2048, 2048}, {"", 2048, 4096}}));
+    endpoint.thinking_level = level;
+    endpoint.thinking_budget_tokens = budget;
+    HttpImageAnalyzer analyzer(endpoint);
+    server.respond = [](const auto&) {
+        return ChatCompletionTestServer::answer(QStringLiteral("Invoice 2041\nTotal 99 EUR"));
+    };
+    QImage page(1448, 2048, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    CHECK(server.run([&] { return analyzer.transcribe_page(page); }) == "Invoice 2041\nTotal 99 EUR");
+    REQUIRE(server.requests.size() == 1);
+    CHECK(server.requests[0].json.value("max_tokens").toInt() == max_tokens);
+    const auto content = server.requests[0].json.value("messages").toArray()[0].toObject().value("content").toArray();
+    REQUIRE(content.size() == 2);
+    CHECK(content[0].toObject().value("text").toString().contains(QStringLiteral("NO_TEXT")));
+    const auto data = content[1].toObject().value("image_url").toObject().value("url").toString();
+    const auto prefix = QStringLiteral("data:image/png;base64,");
+    REQUIRE(data.startsWith(prefix));
+    const auto sent = QImage::fromData(QByteArray::fromBase64(data.mid(prefix.size()).toLatin1()));
+    CHECK(sent.size() == page.size());
+}
+
+TEST_CASE("HTTP vision reports a page without readable text as empty", "[http-vision][transcription]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    const auto reply = GENERATE(std::string("NO_TEXT"), std::string("`no_text`."), std::string("..."));
+    server.respond = [&](const auto&) { return ChatCompletionTestServer::answer(QString::fromStdString(reply)); };
+    HttpImageAnalyzer analyzer(connection(server));
+    QImage page(64, 64, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    CHECK(server.run([&] { return analyzer.transcribe_page(page); }).empty());
+    CHECK(server.requests.size() == 1);
+}
+
+TEST_CASE("HTTP vision does not upload a page after cancellation", "[http-vision][transcription]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    ImageAnalyzerSettings settings;
+    settings.should_cancel = [] { return true; };
+    HttpImageAnalyzer analyzer(connection(server), settings);
+    QImage page(64, 64, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    CHECK_THROWS_AS(analyzer.transcribe_page(page), ChatCompletionCancelled);
+    CHECK(server.requests.empty());
+}
+
+TEST_CASE("API categorization sends the thinking budget without capping output", "[chat-transport][thinking-budget]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    endpoint.thinking_budget_tokens = 2048;
+    LLMClient client(endpoint);
+    server.run([&] { return client.categorize_file("report.pdf", "report.pdf", FileType::File, ""); });
+    REQUIRE(server.requests.size() == 1);
+    CHECK(server.requests[0].json.value("model").toString() == QStringLiteral("vision-model"));
+    CHECK(server.requests[0].json.value("reasoning_budget_tokens").toInt() == 2048);
+    CHECK_FALSE(server.requests[0].json.contains("max_tokens"));
+}
+
+TEST_CASE("A connection request timeout overrides the environment timeout", "[http-vision][chat-transport][thinking-budget]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    ChatCompletionTestServer server;
+    server.respond = [](const auto&) -> std::optional<ChatCompletionTestServer::Reply> { return std::nullopt; };
+    EnvVarGuard timeout("AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT", "30");
+    auto endpoint = connection(server);
+    endpoint.request_timeout_seconds = 1;
+    const auto started = std::chrono::steady_clock::now();
+    SECTION("text client") {
+        LLMClient client(endpoint);
+        CHECK_THROWS_AS(server.run([&] { return client.complete_prompt("Return plain text.", 100); }),
+                        std::runtime_error);
+    }
+    SECTION("image analyzer") {
+        HttpImageAnalyzer analyzer(endpoint);
+        const auto path = write_image(temp);
+        CHECK_THROWS_AS(server.run([&] { return analyzer.analyze(path); }), std::runtime_error);
+    }
+    // The fixture itself also throws, after 10 seconds, so the duration is what proves the override.
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(5));
 }
 
 TEST_CASE("Headless image renaming uses the persisted vision API and supports external cancellation", "[http-vision][headless]")

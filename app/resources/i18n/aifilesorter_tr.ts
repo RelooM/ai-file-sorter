@@ -89,6 +89,11 @@
             <translation>[BELGE] %1 analiz ediliyor</translation>
         </message>
         <message>
+            <location filename="../../lib/AnalysisCoordinator.cpp" line="1801"></location>
+            <source>[DOC] Reading scanned page %1 of %2 with the image model</source>
+            <translation>[BELGE] Taranan sayfa %1/%2 görüntü modeliyle okunuyor</translation>
+        </message>
+        <message>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2106"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2173"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2243"></location>
@@ -577,6 +582,61 @@ Bu işlem geri alınamaz.</translation>
             <location filename="../../lib/CustomApiDialog.cpp" line="59"></location>
             <source>API key (optional)</source>
             <translation>API anahtarı (isteğe bağlı)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Düşük</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Orta</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Yüksek</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>reasoning_effort olarak gönderilir. Kapalı, düşünmeyi kapatır. Düşük, Orta veya Yüksek seçiliyken yanıta yer kalması için bir düşünme bütçesi belirleyin. Sunucu desteklemiyorsa Varsayılan olarak bırakın.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Düşünme düzeyi</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>Kapalı</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>Düşünen modeller için. Düşünmeyi sınırlar ve yanıt için ayrı yer ayırır. Sunucu reasoning_budget_tokens desteklemiyorsa kapalı bırakın.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>Düşünme bütçesi (token)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>Varsayılan</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>Her yanıt için ne kadar bekleneceği. Büyük bir düşünme bütçesi kullanırken artırın.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>İstek zaman aşımı (saniye)</translation>
         </message>
         <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>

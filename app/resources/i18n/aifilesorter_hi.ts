@@ -89,6 +89,11 @@
             <translation>[DOC] %1 का विश्लेषण कर रहा है</translation>
         </message>
         <message>
+            <location filename="../../lib/AnalysisCoordinator.cpp" line="1801"></location>
+            <source>[DOC] Reading scanned page %1 of %2 with the image model</source>
+            <translation>[DOC] छवि मॉडल से स्कैन किया गया पृष्ठ %1/%2 पढ़ रहा है</translation>
+        </message>
+        <message>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2106"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2173"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2243"></location>
@@ -577,6 +582,61 @@ This cannot be undone.</source>
             <location filename="../../lib/CustomApiDialog.cpp" line="59"></location>
             <source>API key (optional)</source>
             <translation>API कुंजी (वैकल्पिक)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>निम्न</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>मध्यम</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>उच्च</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>reasoning_effort के रूप में भेजा जाता है। बंद चुनने पर सोचना बंद हो जाता है। निम्न, मध्यम या उच्च के साथ सोचने का बजट सेट करें, ताकि उत्तर के लिए जगह बची रहे। यदि सर्वर इसका समर्थन नहीं करता, तो इसे डिफ़ॉल्ट पर रहने दें।</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>सोचने का स्तर</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>बंद</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>सोचने वाले मॉडलों के लिए। सोचने की सीमा तय करता है और उत्तर के लिए अलग जगह आरक्षित रखता है। यदि सर्वर reasoning_budget_tokens का समर्थन नहीं करता, तो इसे बंद रखें।</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>सोचने का बजट (टोकन)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>डिफ़ॉल्ट</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>हर उत्तर के लिए कितनी देर प्रतीक्षा करनी है। सोचने का बड़ा बजट उपयोग करते समय इसे बढ़ाएँ।</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>अनुरोध की समय-सीमा (सेकंड)</translation>
         </message>
         <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>

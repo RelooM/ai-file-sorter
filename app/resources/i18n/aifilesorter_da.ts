@@ -89,6 +89,11 @@
             <translation>[DOC] Analyserer %1</translation>
         </message>
         <message>
+            <location filename="../../lib/AnalysisCoordinator.cpp" line="1801"></location>
+            <source>[DOC] Reading scanned page %1 of %2 with the image model</source>
+            <translation>[DOC] Læser scannet side %1 af %2 med billedmodellen</translation>
+        </message>
+        <message>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2106"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2173"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2243"></location>
@@ -577,6 +582,61 @@ Dette kan ikke fortrydes.</translation>
             <location filename="../../lib/CustomApiDialog.cpp" line="59"></location>
             <source>API key (optional)</source>
             <translation>API-nøgle (valgfrit)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Lav</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Middel</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Høj</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Sendes som reasoning_effort. Fra slår tænkning fra. Ved Lav, Middel eller Høj bør du angive et tænkebudget, så der bliver plads til svaret. Lad den stå på Standard, hvis serveren ikke understøtter det.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Tænkeniveau</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>Fra</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>Til modeller, der tænker før svaret. Begrænser tænkningen og reserverer separat plads til svaret. Lad den være slået fra, hvis serveren ikke understøtter reasoning_budget_tokens.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>Tænkebudget (tokens)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>Standard</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>Hvor længe der skal ventes på hvert svar. Øg værdien, når du bruger et stort tænkebudget.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>Tidsgrænse for forespørgsler (sekunder)</translation>
         </message>
         <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>

@@ -377,7 +377,7 @@ Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-langu
 
 Saved results during reruns (`test_content_context_routing.cpp`):
 - Rename-only runs, failed categorization and runs without rename suggestions never erase a saved category or name.
-- A file waiting for a new folder keeps its saved name.
+- A file waiting for a new folder keeps its saved name. Rules for scans are listed under "Scanned PDFs read by an API vision model".
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[content-routing]"`.
 
@@ -3493,6 +3493,77 @@ generated images; no live provider or downloaded GGUF/MMProj is needed.
 
 The existing **Custom API endpoints persist across Settings load/save** case also
 round-trips the vision capability and independent visual backend id.
+
+### Thinking budget and request timeout for custom API connections
+
+Run: `./build-tests/ai_file_sorter_tests "[thinking-budget]"` and
+`./build-tests/ai_file_sorter_tests "CategorizationService waits as long as the active custom API connection allows"`
+after rebuilding `ai_file_sorter_tests`. These tests use the loopback HTTP server
+and temporary configuration; no live provider is needed.
+
+| Test case | Coverage and expected outcome |
+| --- | --- |
+| Custom API thinking budget and request timeout persist and can be cleared | Round-trip both values, then set them to 0, save and reload; both stay 0. |
+| Custom API limits default to off and reject unusable stored values | Legacy, negative, non-numeric and out-of-integer-range values load as 0; large values are clamped to the maximum. |
+| Custom API dialog keeps the thinking budget and request timeout | Load, return and clear both spin boxes, including the Off and Default labels; a new dialog returns 0 for both. |
+| Thinking budget leaves separate room for the answer | Check the output token limit for combinations of answer size and budget. |
+| Custom API requests change only when a thinking budget is set | Without a budget, payloads match the previous ones. With a budget, send `reasoning_budget_tokens`, raise `max_tokens` where one is set and leave categorization uncapped. |
+| HTTP vision applies the connection's thinking budget to both requests | Inspect both image-analysis requests with and without a budget. |
+| API categorization sends the thinking budget without capping output | Send a categorization request and check for the budget and no `max_tokens`. |
+| A connection request timeout overrides the environment timeout | Hold the reply to the text client and the image analyzer; a 1-second connection limit ends the wait despite a 30-second environment value. |
+| CategorizationService waits as long as the active custom API connection allows | The connection value beats the environment value and the 60-second default; local and OpenAI timeouts ignore it. |
+| Only a saved connection with a request timeout reports one | A client reports the connection's limit, and none when it is 0 or the client was not built from a saved connection. |
+| Folder structure translation waits as long as the connection allows | A configured limit replaces the 45-second default for folder-name translation requests. |
+
+Thinking level (same setup; filter `"[thinking-level]"`):
+
+| Test case | Coverage and expected outcome |
+| --- | --- |
+| Custom API thinking level persists and can be reset to Default | Round-trip each level, then reset to Default, save and reload. |
+| Unknown stored thinking levels load as Default | A missing or unrecognized `ThinkingLevel` loads as Default. |
+| Custom API dialog keeps the thinking level and greys out the budget when Off | Load and return each level; Off disables the budget spin box and keeps its value. |
+| Custom API text requests carry the thinking level | Default sends no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
+| HTTP vision applies the connection's thinking level to both requests | The same rules for both image-analysis requests. |
+
+### Scanned PDFs read by an API vision model
+
+Run: `./build-tests/ai_file_sorter_tests "[transcription],[scanned-pdf]"` after
+rebuilding `ai_file_sorter_tests`. `tests/unit/PdfTestFixtures.hpp` generates
+image-only and text PDFs; the loopback HTTP server stands in for the vision model,
+so no live provider or real scan is needed. The `[scanned-pdf]` cases require PDFium.
+
+| Test case | Coverage and expected outcome |
+| --- | --- |
+| HTTP vision transcribes a rendered page in one request at its own size | One request with an unresized PNG; 2048 output tokens by default and with thinking Off, 4096 with a 2048 budget. |
+| HTTP vision reports a page without readable text as empty | `NO_TEXT` variants and punctuation-only replies return no text. |
+| HTTP vision does not upload a page after cancellation | Report cancellation without a request. |
+| Scanned PDFs are read from their first three rendered pages | A 5-page scan yields three numbered pages, 2048 pixels on the longest edge, dark bars on a light background, and their text in the summary prompt. |
+| PDFs with embedded text are never rendered for transcription | The page reader is not called and the embedded text is summarized. |
+| Scanned PDFs without a page reader keep the previous failure | Report exactly `No extractable text`. |
+| Scanned PDF reading outcomes | Corrupt files, pages without text, cancellation, temporary and refused page requests, text-model failures and stops after transcription, and the text limit. |
+| Recorded scan failures are retried when the page reader can change the outcome | Always retry `No extractable text`; retry refused or textless pages only with another reader; never other files or reasons. |
+| RemoteApiError separates refused requests from temporary failures | HTTP 4xx and replies used up by thinking are refused; 402, 404, 408, 429 and other 5xx are temporary. |
+| A scan that failed before is read once a vision connection is selected | New evidence and rename suggestion, including rename-only mode, then reuse from the cache. A category saved before the failure is kept. |
+| A scan without readable text is not uploaded again | A second run sends no page. |
+| A scan is retried after the vision server fails | HTTP 503 on one run, a rename suggestion on the next. |
+| A local visual model never reads scans and the failure is not repeated | No request and no second analysis. |
+| Stopping during a page request cancels the run and keeps the scan pending | Report a cancelled run, save nothing for the file and read it on the next run. |
+| Stopping during a page request keeps the scans that were already read | With two categorized scans, the finished one gets a name and keeps its category; the other keeps its row and is read on the next run. |
+| Stopping while a transcribed scan is summarized keeps it pending | Save nothing for the file in either mode and read it on the next run. |
+| A scan is retried after the text model fails | A failed summary or missing text client on one run, a rename suggestion and category on the next. |
+| A scan saved under its own name without a recorded failure is read | Entries left by a failed text model are read; PDFs with text still count as renamed. |
+| Retrying a scan never replaces what the user saved | A saved name prevents the upload; a saved category is kept while a name is suggested, in both modes and after a text-model change. |
+| Reading scans in rename-only mode keeps saved categories | A category without a recorded failure is kept. |
+| Rename-only runs never erase the saved category of a scan | The category stays while a name is suggested, in both sorting modes. |
+| A failed retry leaves the saved row unchanged | HTTP 503 on a retry changes neither category nor name. |
+| A category guessed from a scan's filename is replaced once the scan is read | Replace an unsaved guess, with renames on or off and after a text-model change; keep a saved one, and upload nothing if no name is wanted. |
+| Rejected scans are uploaded again only after the connection changes | HTTP 400, 413, a reply used up by thinking and an empty reply send one page once until the thinking budget changes. |
+| Rate limits and request timeouts keep a scan retryable | HTTP 408 and 429 are tried again on the next run. |
+| A scan without readable text is read again by another vision model | Changing the model sends the pages again. |
+| Scans waiting for a new folder follow the rules for saved scans | In folder-tree mode with a missing target, a saved name prevents the upload, a saved category is kept and a guess is replaced. |
+| Stopping on a scan still categorizes the documents that were read | Finished text documents get their new category, with and without an image in the run. |
+| Pages are uploaded again only after a refusing text model changes | A refused summary uploads the pages once until the text connection's API key changes. |
+| Saving the review confirms a category guessed from a scan's filename | Close the review dialog without edits, with renames on or off; the category is kept when the scan is read. |
 
 ### `tests/unit/test_custom_api_endpoint.cpp`
 

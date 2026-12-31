@@ -23,6 +23,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <atomic>
 #include <functional>
 
@@ -33,6 +34,8 @@ public:
     std::string categorize_file(const std::string&, const std::string&, FileType, const std::string&) override { return {}; }
     std::string complete_prompt(const std::string& prompt, int) override { return reply_(prompt); }
     void set_prompt_logging_enabled(bool) override {}
+    std::optional<std::chrono::milliseconds> configured_request_timeout() const override { return timeout; }
+    std::optional<std::chrono::milliseconds> timeout;
 private:
     std::function<std::string(const std::string&)> reply_;
 };
@@ -207,6 +210,21 @@ TEST_CASE("Folder structure translation rejects unsafe incomplete and colliding 
             CHECK_THROWS(FolderStructureLocalizationService::localize(source, CategoryLanguage::French, llm));
         }
     }
+}
+
+TEST_CASE("Folder structure translation waits as long as the connection allows", "[folder-language][thinking-budget]")
+{
+    FolderStructureTemplates::Descriptor source;
+    source.relative_directories = {"Documents"};
+    TranslationLLM llm([](const std::string& prompt) {
+        QThread::msleep(200);
+        return translated_labels(prompt);
+    });
+    // Without a configured limit the service's own default is long enough for this reply.
+    CHECK_NOTHROW(FolderStructureLocalizationService::localize(source, CategoryLanguage::French, llm));
+    llm.timeout = std::chrono::milliseconds(20);
+    CHECK_THROWS_WITH(FolderStructureLocalizationService::localize(source, CategoryLanguage::French, llm),
+                      "Timed out waiting for LLM response");
 }
 
 TEST_CASE("Folder structure translation stops without returning a partial template", "[folder-language]")

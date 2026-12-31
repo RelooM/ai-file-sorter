@@ -1260,6 +1260,50 @@ TEST_CASE("HeadlessAnalysisCommand honors file-type filters throughout sorting")
     CHECK(config.readAll() == original_config);
 }
 
+TEST_CASE("HeadlessAnalysisCommand sends the saved connection's thinking budget", "[thinking-budget]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    server.respond = [](const auto&) {
+        return ChatCompletionTestServer::answer(QStringLiteral("Documents : Reports"));
+    };
+    QTemporaryDir dir;
+    QTemporaryDir config_root;
+    REQUIRE(dir.isValid());
+    REQUIRE(config_root.isValid());
+    ScopedEnvironmentVariable config_env("AI_FILE_SORTER_CONFIG_DIR", config_root.path().toUtf8());
+    const auto target = Utils::utf8_to_path(dir.path().toStdString()) / "target";
+    REQUIRE(std::filesystem::create_directories(target));
+    const auto source = make_file_at(target / "notes.txt");
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_use_whitelist(false);
+    settings.set_llm_choice(LLMChoice::Remote_Custom);
+    CustomApiEndpoint endpoint{"budget-test", "Local thinking server", "", server.url(), "", "thinking-model"};
+    endpoint.thinking_budget_tokens = 2048;
+    settings.set_active_custom_api_id(settings.upsert_custom_api_endpoint(endpoint));
+    settings.set_analyze_images_by_content(false);
+    settings.set_analyze_documents_by_content(false);
+    settings.set_categorize_files(true);
+    settings.set_categorize_directories(false);
+    REQUIRE(settings.save());
+    HeadlessAnalysisCommand::Options options;
+    options.operation = HeadlessAnalysisCommand::Operation::Categorize;
+    options.paths = {source};
+    options.status_file = target.parent_path() / "status.json";
+    std::ostringstream out;
+    std::ostringstream err;
+    const int exit_code = server.run([&] {
+        return HeadlessAnalysisCommand::run(options, target.parent_path() / "runtime", out, err);
+    });
+    INFO(err.str());
+    REQUIRE(exit_code == HeadlessAnalysisCommand::Success);
+    REQUIRE_FALSE(server.requests.empty());
+    for (const auto& request : server.requests) {
+        CHECK(request.json.value(QStringLiteral("reasoning_budget_tokens")).toInt() == 2048);
+    }
+}
+
 TEST_CASE("HeadlessAnalysisCommand sorts media with independent metadata naming")
 {
     QtAppContext qt;

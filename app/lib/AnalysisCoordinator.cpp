@@ -14,6 +14,7 @@
 #include "FolderTreeCatalog.hpp"
 #include "FolderTreeRoutingPlan.hpp"
 #include "FolderTreeRoutingExplanation.hpp"
+#include "HttpImageAnalyzer.hpp"
 #include "ILLMClient.hpp"
 #include "ImageAnalyzerFactory.hpp"
 #include "ImageRenameMetadataService.hpp"
@@ -26,6 +27,7 @@
 #include "VisualLlmRuntime.hpp"
 
 #include <QByteArray>
+#include <QCryptographicHash>
 #include <QObject>
 
 #include <spdlog/logger.h>
@@ -392,18 +394,106 @@ std::string content_analyzer_id(const Settings& settings, bool image)
         word_suffix(settings.get_document_filename_words());
 }
 
-/** @brief True if the suggested name is the file's own name. */
+/** @brief The API vision connection that can read scanned pages, when one is selected. */
+std::optional<CustomApiEndpoint> page_transcription_endpoint(const Settings& settings)
+{
+    if (!is_http_visual_model_id(settings.get_visual_model_id())) {
+        return std::nullopt;
+    }
+    auto backend = VisualLlmRuntime::resolve_active_backend(settings.get_visual_model_id(),
+                                                            settings.get_custom_llms(),
+                                                            settings.get_custom_api_endpoints(),
+                                                            nullptr);
+    return backend ? std::move(backend->api_endpoint) : std::nullopt;
+}
+
+/** @brief Settings that decide whether a connection accepts a request and how it answers. */
+std::string connection_settings(const CustomApiEndpoint& endpoint)
+{
+    return endpoint.base_url + '\n' + endpoint.model + '\n' + endpoint.api_key + '\n' +
+        endpoint.thinking_level + '\n' + std::to_string(endpoint.thinking_budget_tokens);
+}
+
+std::string settings_id(const std::string& settings)
+{
+    constexpr qsizetype kIdLength = 16;
+    return QCryptographicHash::hash(QByteArray::fromStdString(settings), QCryptographicHash::Sha256)
+        .toHex().left(kIdLength).toStdString();
+}
+
+/** @brief Identify the settings that decide whether the server accepts a page and what it reads. */
+std::string page_reader_id(const std::optional<CustomApiEndpoint>& endpoint)
+{
+    return endpoint ? settings_id(connection_settings(*endpoint)) : std::string();
+}
+
+/** @brief Identify the settings that decide whether the text model accepts a request. */
+std::string text_model_id(const Settings& settings)
+{
+    return settings_id(content_analyzer_id(settings, false) + '\n' +
+        settings.get_openai_api_key() + '\n' + settings.get_gemini_api_key() + '\n' +
+        connection_settings(settings.find_custom_api_endpoint(settings.get_active_custom_api_id())));
+}
+
+/** @brief True if the suggested name is the file's own name, as saved for failed scans. */
 bool suggests_own_name(const CategorizedFile& entry)
 {
     return QString::fromStdString(entry.suggested_name)
         .compare(QString::fromStdString(entry.file_name), Qt::CaseInsensitive) == 0;
 }
 
+/** @brief How cached scans take part in the current run, by entry key. */
+struct ScanRefresh {
+    std::string reader_id;
+    std::string text_model_id;
+    /** @brief Suggest a name even if the file was saved under its own name. */
+    std::unordered_set<std::string> retry;
+    /** @brief Only update the suggested name: the saved category may be the user's. */
+    std::unordered_set<std::string> keep_category;
+    /** @brief Replace the category, which was only guessed from the filename. */
+    std::unordered_set<std::string> replace_guess;
+    /** @brief Everything reading the pages could change was saved, so they are not uploaded. */
+    std::unordered_set<std::string> settled;
+};
+
+void plan_scan_refresh(DatabaseManager& database, const Settings& settings, const CategorizedFile& entry,
+                       const std::string& entry_key, const std::filesystem::path& path,
+                       const std::optional<std::string>& failure,
+                       std::unordered_set<std::string>& pending_refresh, ScanRefresh& scans)
+{
+    if (failure) {
+        if (!DocumentTextAnalyzer::can_retry_by_transcription(path, *failure, scans.reader_id,
+                                                              scans.text_model_id)) return;
+    } else if (!DocumentTextAnalyzer().is_scan(path)) { // Failures are recorded per text model.
+        pending_refresh.insert(entry_key);
+        return;
+    }
+    // A failed scan is saved under its own name, which does not mean it was renamed.
+    const bool may_rename = !entry.rename_applied && (entry.suggested_name.empty() || suggests_own_name(entry));
+    const bool has_category = !entry.category.empty() && !entry.subcategory.empty();
+    const bool rename_only = settings.get_rename_documents_only();
+    const auto policy = database.get_categorization_policy(entry.file_path, entry.file_name, entry.type);
+    const bool guessed = policy == kUnreadScanPolicy || policy == kContentRefreshPolicy;
+    if (has_category && (rename_only || !guessed)) {
+        if (!may_rename || (!rename_only && !settings.get_offer_rename_documents())) {
+            scans.settled.insert(entry_key);
+            return;
+        }
+        scans.keep_category.insert(entry_key);
+    } else {
+        if (failure && !may_rename) return;
+        pending_refresh.insert(entry_key);
+        if (has_category) scans.replace_guess.insert(entry_key);
+    }
+    if (may_rename) scans.retry.insert(entry_key);
+}
+
 std::vector<CategorizedFile> refresh_stale_content_entries(
     DatabaseManager& database, const Settings& settings,
     std::vector<CategorizedFile> entries,
     const std::function<std::string(const CategorizedFile&)>& entry_key,
-    std::unordered_set<std::string>& pending_refresh)
+    std::unordered_set<std::string>& pending_refresh,
+    ScanRefresh& scans)
 {
     std::vector<CategorizedFile> current;
     current.reserve(entries.size());
@@ -426,7 +516,13 @@ std::vector<CategorizedFile> refresh_stale_content_entries(
                 }
             } else {
                 entry.learning_context.clear();
-                if (key && !cache.find_unavailable(*key)) pending_refresh.insert(entry_key(entry));
+                const auto unavailable = key ? cache.find_unavailable(*key) : std::nullopt;
+                if (key && document && DocumentTextAnalyzer::can_transcribe(path)) {
+                    plan_scan_refresh(database, settings, entry, entry_key(entry), path, unavailable,
+                                      pending_refresh, scans);
+                } else if (key && !unavailable) {
+                    pending_refresh.insert(entry_key(entry));
+                }
             }
         }
         // Keep the previous category and route until new content evidence succeeds.
@@ -592,14 +688,18 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 saved_names.emplace(file_key(entry), entry.suggested_name);
             }
         }
+        const auto transcription_endpoint = page_transcription_endpoint(app_.settings);
         std::unordered_set<std::string> pending_content_refresh;
+        ScanRefresh scans;
+        scans.reader_id = page_reader_id(transcription_endpoint);
+        scans.text_model_id = text_model_id(app_.settings);
         std::unordered_set<std::string> content_refresh_keys;
         std::unordered_set<std::string> completed_content_refresh;
         auto cached_entries = prepare_cached_entries_for_sorting_mode(
             app_.db_manager,
             refresh_stale_content_entries(app_.db_manager, app_.settings,
                                           std::move(raw_cached_entries),
-                                          file_key, pending_content_refresh),
+                                          file_key, pending_content_refresh, scans),
             folder_tree_sorting,
             app_.settings.get_effective_destination_folder(directory_path),
             app_.settings.get_suggest_new_folders(),
@@ -866,11 +966,16 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 (is_image_entry && allow_cached_image_renames) ||
                 (is_document_entry && allow_cached_document_renames) ||
                 (add_audio_video_metadata_to_filename && cached_entry_is_supported_media(entry));
-            const bool suggested_matches =
+            const bool retry_scan = scans.retry.contains(file_key(entry));
+            const bool keep_scan_category = scans.keep_category.contains(file_key(entry));
+            const bool suggested_matches = !retry_scan &&
                 !entry.suggested_name.empty() && to_lower(entry.suggested_name) == to_lower(entry.file_name);
             const bool already_renamed = entry.rename_applied || suggested_matches;
             if (already_renamed) {
                 renamed_files.insert(file_key(entry));
+            }
+            if (retry_scan && !has_category(entry)) {
+                continue; // The scan queues the file again.
             }
             if (entry.rename_only && !has_category(entry)) {
                 if (!allow_entry_renames) {
@@ -908,7 +1013,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 app_.already_categorized_files.push_back(std::move(adjusted));
                 continue;
             }
-            if (rename_documents_only && analyze_documents && is_document_entry && !refresh_content) {
+            if (rename_documents_only && analyze_documents && is_document_entry && !refresh_content && !keep_scan_category) {
                 if (!already_renamed && entry.suggested_name.empty()) {
                     continue;
                 }
@@ -928,9 +1033,13 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     FileEntry{Utils::path_to_utf8(full_path), entry.file_name, entry.type});
                 continue;
             }
-            if (is_document_entry && (refresh_content || (wants_document_rename && entry.suggested_name.empty() && !already_renamed))) {
+            if (is_document_entry && (refresh_content || keep_scan_category ||
+                                      (wants_document_rename && entry.suggested_name.empty() && !already_renamed))) {
                 const auto entry_index = app_.already_categorized_files.size();
                 app_.already_categorized_files.push_back(entry);
+                if (keep_scan_category && rename_documents_only) {
+                    app_.already_categorized_files.back().rename_only = true;
+                }
                 cached_document_indices.emplace(file_key(entry), entry_index);
                 if (refresh_content) content_refresh_keys.insert(file_key(entry));
                 const auto full_path = Utils::utf8_to_path(entry.file_path) /
@@ -1118,6 +1227,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
         std::unordered_map<std::string, DocumentAnalysisInfo> document_info;
         std::unordered_map<std::string, std::string> image_dates;
         std::unordered_map<std::string, std::string> document_dates;
+        std::unordered_set<std::string> guessed_scans;
         std::vector<FileEntry> document_entries_for_llm;
         document_entries_for_llm.reserve(document_entries.size());
         std::vector<FileEntry> analyzed_document_entries;
@@ -1212,7 +1322,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
 
         auto complete_content_refresh = [&](const FileEntry& entry, bool rename_only) {
             const auto key = entry_key(entry);
-            if (rename_only || !content_refresh_keys.contains(key) || app_.stop_analysis.load() || update_stop()) return false;
+            if (rename_only || !(content_refresh_keys.contains(key) || scans.replace_guess.contains(key)) ||
+                app_.stop_analysis.load() || update_stop()) return false;
             // The old category stays saved until categorization replaces it.
             if (!app_.db_manager.set_categorization_policy(
                     Utils::path_to_utf8(Utils::utf8_to_path(entry.full_path).parent_path()), entry.file_name, entry.type,
@@ -1760,7 +1871,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                                fallback_action);
                     }
                 }
-                if (document_only && content_refresh_keys.contains(entry_key(entry))) return;
+                if (document_only && (content_refresh_keys.contains(entry_key(entry)) ||
+                                      scans.keep_category.contains(entry_key(entry)))) return;
                 if (!rename_documents_only && !document_only) {
                     other_entries.push_back(entry);
                 }
@@ -1782,10 +1894,36 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 }
             };
 
+            // A category that is already saved is reused for the file, so it is not a new guess.
+            auto expect_guessed_category = [&](const FileEntry& entry) {
+                const auto directory = Utils::path_to_utf8(Utils::utf8_to_path(entry.full_path).parent_path());
+                const auto saved = app_.db_manager.get_categorized_file(directory, entry.file_name, entry.type);
+                if (!saved || saved->category.empty() ||
+                    app_.db_manager.get_categorization_policy(directory, entry.file_name, entry.type) ==
+                        kUnreadScanPolicy) {
+                    guessed_scans.insert(entry_key(entry));
+                }
+            };
+
             DocumentTextAnalyzer::Settings doc_settings;
             doc_settings.max_filename_words = app_.settings.get_document_filename_words();
             doc_settings.max_tokens = kDefaultDocumentOutputTokens;
             doc_settings.should_stop = [&] { return app_.stop_analysis.load() || update_stop(); };
+            std::optional<HttpImageAnalyzer> page_reader;
+            bool page_requested = false;
+            if (transcription_endpoint) {
+                ImageAnalyzerSettings reader_settings;
+                reader_settings.should_cancel = doc_settings.should_stop;
+                page_reader.emplace(*transcription_endpoint, std::move(reader_settings));
+                doc_settings.transcribe_page = [this, &page_reader, &page_requested](const QImage& page, int number,
+                                                                                     int total) {
+                    page_requested = true;
+                    app_.append_progress(to_utf8(app_.tr("[DOC] Reading scanned page %1 of %2 with the image model")
+                                                     .arg(number)
+                                                     .arg(total)));
+                    return page_reader->transcribe_page(page);
+                };
+            }
             DocumentTextAnalyzer doc_analyzer(doc_settings);
             const auto document_analyzer_id = content_analyzer_id(app_.settings, false);
 
@@ -1814,9 +1952,18 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 }
                 analyzed_document_entries.push_back(entry);
                 app_.mark_progress_stage_item_in_progress(ProgressStageId::DocumentAnalysis, entry);
+                const auto document_path = Utils::utf8_to_path(entry.full_path);
+                const bool pdf = DocumentTextAnalyzer::can_transcribe(document_path);
+                page_requested = false;
 
                 try {
-                    if (evidence_key && app_.db_manager.content_analysis_cache().find_unavailable(*evidence_key)) {
+                    const auto unavailable = evidence_key
+                        ? app_.db_manager.content_analysis_cache().find_unavailable(*evidence_key)
+                        : std::nullopt;
+                    if (scans.settled.contains(entry_key(entry)) ||
+                        (unavailable && !DocumentTextAnalyzer::can_retry_by_transcription(
+                                            document_path, *unavailable, scans.reader_id, scans.text_model_id))) {
+                        if (pdf) expect_guessed_category(entry);
                         handle_document_failure(entry, {}, already_renamed, false, document_only);
                         app_.mark_progress_stage_item_skipped(ProgressStageId::DocumentAnalysis, entry);
                         continue;
@@ -1891,11 +2038,28 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     }
                     app_.mark_progress_stage_item_completed(ProgressStageId::DocumentAnalysis, entry);
                 } catch (const std::exception& ex) {
-                    if (evidence_key && dynamic_cast<const ContentAnalysisUnavailable*>(&ex) &&
-                        !app_.stop_analysis.load() && !update_stop()) {
-                        app_.db_manager.content_analysis_cache().store_unavailable(*evidence_key, ex.what());
+                    const bool stopping = app_.stop_analysis.load() || update_stop();
+                    if (dynamic_cast<const ChatCompletionCancelled*>(&ex) || (page_requested && stopping)) {
+                        // Leave the unfinished scan as it was, and keep the documents that are done.
+                        stop_requested = true;
+                        analyzed_document_entries.pop_back();
+                        app_.mark_progress_stage_item_skipped(ProgressStageId::DocumentAnalysis, entry);
+                        break;
                     }
-                    handle_document_failure(entry, ex.what(), already_renamed, true, document_only);
+                    std::string reason = ex.what();
+                    bool unavailable = dynamic_cast<const ContentAnalysisUnavailable*>(&ex) != nullptr;
+                    if (!llm && doc_analyzer.is_scan(document_path)) {
+                        // Without a record the saved original name would read as already renamed.
+                        reason = std::string(kNoExtractableTextReason) + "; " + reason;
+                        unavailable = true;
+                    }
+                    if (evidence_key && unavailable && !stopping) {
+                        app_.db_manager.content_analysis_cache().store_unavailable(*evidence_key,
+                            pdf ? DocumentTextAnalyzer::scan_failure_record(reason, scans.reader_id, scans.text_model_id)
+                                : reason);
+                        if (pdf) expect_guessed_category(entry);
+                    }
+                    handle_document_failure(entry, reason, already_renamed, true, document_only);
                     app_.mark_progress_stage_item_skipped(ProgressStageId::DocumentAnalysis, entry);
                 }
             }
@@ -2119,6 +2283,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
         };
         app_.notify_review_preview_changed();
 
+        // Files that were analyzed before a stop are still categorized; a later stop ends categorization.
+        const bool stopped_before_categorization = stop_requested;
         FolderTreeRoutingPlan routing_plan;
         std::vector<CategorizedFile> other_results;
         if (!stop_requested && !other_entries.empty()) {
@@ -2174,10 +2340,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     image_results.push_back(std::move(result));
                 }
             } else if (!image_entries_for_llm.empty()) {
-                const bool stop_before_image_categorization = stop_requested;
-                const bool bypass_stop = stop_before_image_categorization && other_results.empty();
                 std::atomic<bool> image_stop{false};
-                std::atomic<bool>& stop_flag = bypass_stop ? image_stop : app_.stop_analysis;
+                std::atomic<bool>& stop_flag = stopped_before_categorization ? image_stop : app_.stop_analysis;
 
                 auto override_provider = [&image_info, &entry_key](const FileEntry& entry)
                     -> std::optional<CategorizationService::PromptOverride> {
@@ -2225,6 +2389,10 @@ AnalysisRunResult AnalysisCoordinator::execute()
             if (rename_documents_only) {
                 document_results.reserve(analyzed_document_entries.size());
                 for (const auto& entry : analyzed_document_entries) {
+                    if (scans.keep_category.contains(entry_key(entry)) &&
+                        cached_document_indices.contains(entry_key(entry))) {
+                        continue; // Already listed with its category.
+                    }
                     const auto entry_path = Utils::utf8_to_path(entry.full_path);
                     CategorizedFile result{Utils::path_to_utf8(entry_path.parent_path()),
                                            entry.file_name,
@@ -2243,11 +2411,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     document_results.push_back(std::move(result));
                 }
             } else if (!document_entries_for_llm.empty()) {
-                const bool stop_before_doc_categorization = stop_requested;
-                const bool bypass_stop =
-                    stop_before_doc_categorization && other_results.empty() && image_results.empty();
                 std::atomic<bool> doc_stop{false};
-                std::atomic<bool>& stop_flag = bypass_stop ? doc_stop : app_.stop_analysis;
+                std::atomic<bool>& stop_flag = stopped_before_categorization ? doc_stop : app_.stop_analysis;
 
                 auto override_provider = [&document_info, &entry_key](const FileEntry& entry)
                     -> std::optional<CategorizationService::PromptOverride> {
@@ -2312,6 +2477,12 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                               app_.new_files_with_categories.end());
 
         persist_analysis_results(app_.new_files_with_categories);
+        for (const auto& entry : app_.new_files_with_categories) {
+            if (!entry.category.empty() && guessed_scans.contains(file_key(entry))) {
+                app_.db_manager.set_categorization_policy(entry.file_path, entry.file_name, entry.type,
+                                                          kUnreadScanPolicy);
+            }
+        }
 
         if (add_audio_video_metadata_to_filename) {
             populate_cached_media_suggestions(app_.already_categorized_files,

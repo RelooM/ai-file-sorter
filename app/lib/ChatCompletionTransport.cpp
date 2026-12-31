@@ -1,6 +1,7 @@
 #include "CurlTls.hpp"
 #include "ChatCompletionTransport.hpp"
 
+#include "LLMErrors.hpp"
 #include "Logger.hpp"
 #include "RemoteApiError.hpp"
 #include "Utils.hpp"
@@ -21,6 +22,10 @@ constexpr long kDefaultCustomTimeoutSeconds = 60;
 constexpr long kOpenAiTimeoutSeconds = 5;
 constexpr long kConnectTimeoutSeconds = 10;
 constexpr size_t kMaxResponseBytes = 8 * 1024 * 1024;
+// Servers that take a thinking budget reserve max(512, a quarter of max_tokens) for the
+// answer. A reserve of a third of the budget is a quarter of the resulting total.
+constexpr int kMinReservedAnswerTokens = 512;
+constexpr int kBudgetTokensPerReservedToken = 3;
 constexpr auto kChatSuffix = "/chat/completions";
 
 struct CurlRequest {
@@ -55,10 +60,13 @@ std::string completion_url(const std::string& base_url)
     return url;
 }
 
-long timeout_seconds(const std::string& base_url)
+long timeout_seconds(const std::string& base_url, int configured_seconds)
 {
     if (trimmed(base_url).empty()) {
         return kOpenAiTimeoutSeconds;
+    }
+    if (configured_seconds > 0) {
+        return configured_seconds;
     }
     if (const char* value = std::getenv("AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT")) {
         char* end = nullptr;
@@ -124,15 +132,27 @@ std::string assistant_text(const std::string& body)
         }
     }
     if (text.trimmed().isEmpty()) {
-        throw std::runtime_error("Response Error: The API returned no assistant text. Check the selected model and output token limits.");
+        throw RejectedRequestError("Response Error: The API returned no assistant text. Check the selected model and output token limits.");
     }
     return text.toStdString();
 }
 } // namespace
 
-ChatCompletionTransport::ChatCompletionTransport(std::string api_key, std::string base_url)
-    : api_key_(std::move(api_key)), base_url_(std::move(base_url))
+ChatCompletionTransport::ChatCompletionTransport(std::string api_key, std::string base_url,
+                                                 int request_timeout_seconds)
+    : api_key_(std::move(api_key)), base_url_(std::move(base_url)),
+      request_timeout_seconds_(request_timeout_seconds)
 {}
+
+int ChatCompletionTransport::output_token_limit(int answer_tokens, int thinking_budget_tokens)
+{
+    if (answer_tokens <= 0 || thinking_budget_tokens <= 0) {
+        return answer_tokens;
+    }
+    const int budget_share = (thinking_budget_tokens + kBudgetTokensPerReservedToken - 1)
+        / kBudgetTokensPerReservedToken;
+    return thinking_budget_tokens + std::max({answer_tokens, kMinReservedAnswerTokens, budget_share});
+}
 
 std::string ChatCompletionTransport::complete(const std::string& payload,
                                              const std::function<bool()>& should_cancel) const
@@ -158,7 +178,7 @@ std::string ChatCompletionTransport::complete(const std::string& payload,
     curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(payload.size()));
     curl_easy_setopt(handle, CURLOPT_HTTPHEADER, request.headers);
     curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
-    curl_easy_setopt(handle, CURLOPT_TIMEOUT, timeout_seconds(base_url_));
+    curl_easy_setopt(handle, CURLOPT_TIMEOUT, timeout_seconds(base_url_, request_timeout_seconds_));
     curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, kConnectTimeoutSeconds);
     curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, receive_body);
     curl_easy_setopt(handle, CURLOPT_WRITEDATA, &response);

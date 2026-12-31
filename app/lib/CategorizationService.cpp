@@ -2241,6 +2241,11 @@ int CategorizationService::resolve_llm_timeout(bool is_local_llm) const
     if (!is_local_llm && settings.get_llm_choice() == LLMChoice::Remote_Custom) {
         timeout_seconds = 60;
         timeout_env = std::getenv(kCustomTimeoutEnv);
+        // The connection's own limit wins; otherwise the runner would discard slow replies.
+        const auto endpoint = settings.find_custom_api_endpoint(settings.get_active_custom_api_id());
+        if (endpoint.request_timeout_seconds > 0) {
+            return endpoint.request_timeout_seconds;
+        }
     }
     if (!timeout_env || *timeout_env == '\0') {
         return timeout_seconds;
