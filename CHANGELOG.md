@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Fixed **Use existing folder structure** overlooking folders in large destinations: only the first 500 folders were read, branch by branch, so a fitting folder could be missed and a new one suggested. Up to 5000 folders are now read, level by level, so the deepest ones are left out first, and the analysis says when that happens. Change the limit with **Maximum folders to read** in **Sorting rules...** (100 to 20000). Large destinations now take more model requests per file.
 - Limit how many words new folder and subfolder names may have with **Maximum folder name words** in **Sorting rules...** (1 to 5 words, or **No limit**, the default). Existing folders, built-in main categories, names from your category lists and saved names stay unchanged, and numbers, words with digits and added dates do not count.
 - With **Use existing folder structure**, newly suggested subfolders are now named in your category language instead of English. Existing folders keep their names. English suggestions saved earlier are replaced the next time you sort in another language. Folders you typed by hand before this version count as English too, so they may be replaced once if your category language is not English.
 - Fixed saved categories and folder suggestions being erased when the AI model could not choose a folder, for example while it was offline or after you stopped the analysis.

@@ -16,6 +16,8 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QSlider>
+#include <QSpinBox>
+#include <QVariant>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <algorithm>
@@ -64,6 +66,39 @@ TEST_CASE("Filename word limits default independently and persist within bounds"
     REQUIRE(invalid.load());
     CHECK(invalid.get_image_filename_words() == 3);
     CHECK(invalid.get_document_filename_words() == 6);
+}
+
+TEST_CASE("Folder scan limit defaults to 5000 and persists within bounds", "[sorting-rules][folder-scan-limit]")
+{
+    TempDir temp;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", temp.path().string());
+    Settings settings;
+    CHECK(settings.get_max_scanned_folders() == 5000);
+    settings.set_max_scanned_folders(750);
+    REQUIRE(settings.save());
+    Settings reloaded;
+    REQUIRE(reloaded.load());
+    CHECK(reloaded.get_max_scanned_folders() == 750);
+    reloaded.set_max_scanned_folders(-1);
+    CHECK(reloaded.get_max_scanned_folders() == 100);
+    reloaded.set_max_scanned_folders(1000000);
+    CHECK(reloaded.get_max_scanned_folders() == 20000);
+
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    const auto load_stored = [&](const QVariant& value) {
+        QSettings config(QString::fromStdString(path.string()), QSettings::IniFormat);
+        if (value.isValid()) config.setValue(QStringLiteral("Settings/MaxScannedFolders"), value);
+        else config.remove(QStringLiteral("Settings/MaxScannedFolders"));
+        config.sync();
+        Settings loaded;
+        REQUIRE(loaded.load());
+        return loaded.get_max_scanned_folders();
+    };
+    CHECK(load_stored(QStringLiteral("not-a-number")) == 5000);
+    CHECK(load_stored(QVariant()) == 5000);
+    CHECK(load_stored(5) == 100);
+    CHECK(load_stored(99999) == 20000);
+    CHECK(load_stored(1200) == 1200);
 }
 
 TEST_CASE("Image filename prompts and cleanup honor three through six words", "[sorting-rules]")
@@ -122,6 +157,7 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     stored.set_image_filename_words(5);
     stored.set_document_filename_words(4);
     stored.set_folder_words(2);
+    stored.set_max_scanned_folders(700);
     REQUIRE(stored.save());
     Settings settings;
     MainApp window(settings, false);
@@ -178,6 +214,15 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     documents->setValue(4);
     CHECK(settings.get_image_filename_words() == 6);
     CHECK(settings.get_document_filename_words() == 4);
+    auto* scan_limit = dialog->findChild<QSpinBox*>(QStringLiteral("maxScannedFoldersSpinBox"));
+    REQUIRE(scan_limit);
+    CHECK(scan_limit->minimum() == 100);
+    CHECK(scan_limit->maximum() == 20000);
+    CHECK(scan_limit->value() == 700);
+    CHECK(shows(QStringLiteral("Maximum folders to read")));
+    CHECK(scan_limit->toolTip().contains(QStringLiteral("Use existing folder structure")));
+    scan_limit->setValue(900);
+    CHECK(settings.get_max_scanned_folders() == 900);
     dialog->close();
     Settings reloaded;
     REQUIRE(reloaded.load());
@@ -185,6 +230,8 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     CHECK(reloaded.get_document_filename_words() == 4);
     CHECK(reloaded.get_folder_words() == 1);
     CHECK(reloaded.get_subfolder_words() == 5);
+    CHECK(reloaded.get_max_scanned_folders() == 900);
+    settings.set_max_scanned_folders(1100);
     settings.set_document_filename_words(5);
     settings.set_folder_words(0);
     settings.set_subfolder_words(3);
@@ -195,6 +242,7 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     CHECK(documents->value() == 5);
     CHECK(folders->value() == 0);
     CHECK(subfolders->value() == 3);
+    CHECK(scan_limit->value() == 1100);
     CHECK(shows(QStringLiteral("No limit")));
     CHECK(shows(QStringLiteral("3 words")));
     dialog->close();

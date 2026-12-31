@@ -161,6 +161,85 @@ TEST_CASE("AnalysisCoordinator revalidates destination depth before routing", "[
     CHECK(run.review.empty());
 }
 
+TEST_CASE("AnalysisCoordinator reports a cut folder list once per run", "[folder-scan-limit][content-routing]")
+{
+    const bool cut = GENERATE(false, true);
+    TempDir config, source, destination;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_categorize_files(true);
+    settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    settings.set_destination_folder(destination.path().string());
+    settings.set_max_scanned_folders(100);
+    DatabaseManager database(settings.get_config_dir());
+    const int folders = cut ? 101 : 100;
+    for (int i = 0; i < folders; ++i) {
+        std::filesystem::create_directory(destination.path() / ("Folder " + std::to_string(i)));
+    }
+    std::ofstream(source.path() / "one.dat") << "fixture";
+    std::ofstream(source.path() / "two.dat") << "fixture";
+    const auto requests = std::make_shared<std::vector<Request>>();
+    std::vector<std::string> messages;
+    WorkflowHooks hooks;
+    hooks.configure = [&](AnalysisWorkflowContext& context) {
+        context.append_progress = [&](const std::string& message) { messages.push_back(message); };
+    };
+
+    run_cached_image_workflow(settings, database, source.path(), requests, hooks);
+
+    CHECK_FALSE(requests->empty());
+    CHECK(std::count_if(messages.begin(), messages.end(), [](const std::string& message) {
+        return message.find("[SCAN] Only 100 destination folders were read") != std::string::npos &&
+               message.find("Maximum folders to read") != std::string::npos;
+    }) == (cut ? 1 : 0));
+}
+
+TEST_CASE("Folder routing offers as many folders as the configured limit", "[folder-scan-limit][content-routing]")
+{
+    const bool raised = GENERATE(false, true);
+    TempDir config, source, archive;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_use_consistency_hints(false);
+    settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    settings.set_sort_folder(source.path().string());
+    settings.set_destination_folder(archive.path().string());
+    settings.set_max_scanned_folders(raised ? 200 : 100);
+    for (int i = 0; i < 120; ++i) {
+        std::filesystem::create_directories(archive.path() / "Archive" / ("Item " + std::to_string(1000 + i)));
+    }
+    std::filesystem::create_directories(archive.path() / "Finanzen/Auto");
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const auto requests = std::make_shared<std::vector<Request>>();
+    const auto factory = [requests] {
+        return std::make_unique<RoutingLLM>(requests, [](const Request& request) {
+            if (request.context.find(FolderTreeCatalog::kPromptMarker) == std::string::npos) {
+                return std::string("Finance : Car");
+            }
+            return std::string(request.context.find("\nFinanzen/Auto\n") == std::string::npos
+                ? R"({"targetFolder":null,"createFolder":false})"
+                : R"({"targetFolder":"Finanzen/Auto","createFolder":false})");
+        });
+    };
+    std::atomic<bool> stop{false};
+    const auto result = service.categorize_entries(
+        {{(source.path() / "order.txt").string(), "order.txt", FileType::File}}, true, stop,
+        {}, {}, {}, {}, factory);
+    // "Item 1119" sorts last in its level, so only the raised limit reaches it.
+    const auto offered = [&](const std::string& folder) {
+        return std::any_of(requests->begin(), requests->end(), [&](const Request& request) {
+            return request.context.find("\n" + folder + "\n") != std::string::npos;
+        });
+    };
+    CHECK(offered("Archive/Item 1119") == raised);
+    CHECK(offered("Finanzen/Auto") == raised);
+    if (raised) {
+        REQUIRE(result.size() == 1);
+        CHECK(result.front().target_folder_relative_path == "Finanzen/Auto");
+    }
+}
+
 TEST_CASE("Existing-folder sorting ignores saved category whitelists", "[content-routing][whitelist-mode]")
 {
     const bool cached = GENERATE(false, true);
@@ -570,12 +649,15 @@ TEST_CASE("Automatic folder allocation checks occupied IDs beyond the routing ca
     settings.set_suggest_new_folders(true);
     settings.set_sort_folder(source.path().string());
     settings.set_destination_folder(archive.path().string());
+    constexpr int kScanLimit = 100;
+    settings.set_max_scanned_folders(kScanLimit);
     std::filesystem::create_directories(archive.path() / "00-09 System/01 Index");
+    std::filesystem::create_directories(archive.path() / "00-09 System/02 Inbox");
     std::filesystem::create_directories(archive.path() / "10-19 Admin/11 Finance");
-    const auto current = archive.path() / "20-29 Work/21 Projects/21.01 Current";
-    constexpr int kLargeFolderCount = 510;
-    for (int i = 0; i < kLargeFolderCount; ++i) {
-        std::filesystem::create_directories(current / ("Notes " + std::to_string(i)));
+    std::filesystem::create_directories(archive.path() / "20-29 Work/21 Projects/21.01 Current");
+    // This early branch fills the scan limit, so nothing below "20-29 Work" reaches the routing catalog.
+    for (int i = 0; i < kScanLimit; ++i) {
+        std::filesystem::create_directory(archive.path() / "00-09 System" / ("Notes " + std::to_string(i)));
     }
     std::filesystem::create_directories(archive.path() / "20-29 Work/22 Existing");
     std::filesystem::create_directories(archive.path() / "20-29 Work/21 Projects/21.02 Existing");
@@ -583,7 +665,10 @@ TEST_CASE("Automatic folder allocation checks occupied IDs beyond the routing ca
     const std::string first_id = item_ids ? "21.03" : "23";
     const std::string second_id = item_ids ? "21.04" : "24";
     const std::string stale_id = item_ids ? "21.02" : "22";
-    const auto catalog = FolderTreeCatalog::Catalog::scan(archive.path());
+    const auto catalog = FolderTreeCatalog::Catalog::scan(
+        archive.path(), FolderTreeCatalog::kDefaultMaxDepth, kScanLimit);
+    REQUIRE(catalog.truncated());
+    REQUIRE_FALSE(catalog.find_existing(parent + "/" + stale_id + " Existing").has_value());
     DatabaseManager database(settings.get_config_dir());
     CategorizationService service(settings, database, nullptr);
     FolderTreeRoutingPlan plan;

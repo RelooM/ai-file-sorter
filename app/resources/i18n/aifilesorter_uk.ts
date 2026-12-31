@@ -3867,6 +3867,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Задайте максимальну кількість слів у назвах нових тек. Наявні теки, вбудовані основні категорії, назви з ваших списків категорій і збережені назви не змінюються. Числа, слова з цифрами й додані дати не враховуються.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Максимум тек для читання</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Застосовується до сортування «Використовувати наявну структуру тек». Теки понад це обмеження ігноруються, починаючи з найглибших. Що більше значення, то повільніше обробляється кожен новий файл.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

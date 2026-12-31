@@ -147,6 +147,12 @@ public:
     CategoryLanguage category_language() const;
 
     /**
+     * @brief Return the destination folder limit for existing-folder sorting.
+     * @return Maximum folders to read.
+     */
+    int max_scanned_folders() const;
+
+    /**
      * @brief Return whether headless runs should stop for review before applying changes.
      * @return True when headless review is required before filesystem changes.
      */

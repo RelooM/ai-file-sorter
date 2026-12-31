@@ -273,6 +273,11 @@ CategoryLanguage HeadlessAnalysisWorkflowHost::category_language() const
     return settings_.get_category_language();
 }
 
+int HeadlessAnalysisWorkflowHost::max_scanned_folders() const
+{
+    return settings_.get_max_scanned_folders();
+}
+
 bool HeadlessAnalysisWorkflowHost::headless_review_before_apply() const
 {
     return settings_.get_headless_review_before_apply();

@@ -1430,7 +1430,8 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         settings.get_sort_folder().empty() ? dir_path : settings.get_sort_folder();
     const std::string destination_root =
         settings.get_effective_destination_folder(analysis_root);
-    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(destination_root));
+    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(destination_root),
+        FolderTreeCatalog::kDefaultMaxDepth, settings.get_max_scanned_folders());
     const auto planning_catalog = allow_new ? routing_plan.planning_catalog(destination_root, catalog) : catalog;
     const std::string fingerprint = catalog.fingerprint();
     const std::string semantic_target =

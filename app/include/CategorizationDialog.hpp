@@ -2,6 +2,7 @@
 #define CATEGORIZATIONDIALOG_HPP
 
 #include "CategoryLanguage.hpp"
+#include "FolderScanLimit.hpp"
 #include "Types.hpp"
 
 #include <QCoreApplication>
@@ -70,6 +71,11 @@ public:
     ~CategorizationDialog() override;
 
     void set_show_subcategory_column(bool enabled);
+    /**
+     * @brief Set the folder limit used when saving folder-tree routes, matching the analysis.
+     * @param folders Maximum destination folders to read.
+     */
+    void set_max_scanned_folders(int folders) { max_scanned_folders_ = folders; }
     bool show_subcategory_column_enabled() const { return show_subcategory_column; }
     /**
      * @brief Enables or disables automatic approval of filename changes.
@@ -407,6 +413,7 @@ private:
     bool include_subdirectories_{false};
     bool folder_tree_mode_{false};
     bool folder_tree_allow_new_folders_{false};
+    int max_scanned_folders_{kDefaultScannedFolders};
     bool allow_image_renames_{true};
     bool allow_document_renames_{true};
     bool show_rename_column{false};

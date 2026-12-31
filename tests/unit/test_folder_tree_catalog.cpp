@@ -3,15 +3,20 @@
 #include "FolderStructurePattern.hpp"
 #include "FolderStructurePluginProfile.hpp"
 #include "FolderTreeCatalog.hpp"
+#include "FolderTreeLLMRouter.hpp"
 #include "FolderTreeRoutingExplanation.hpp"
 #include "JohnnyDecimalArchiveIndex.hpp"
 #include "JohnnyDecimalFolderSuggester.hpp"
 #include "JohnnyDecimalValidator.hpp"
 #include "TestHelpers.hpp"
 
+#include <QDir>
+#include <QProcess>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <utility>
 #include <vector>
 
 TEST_CASE("FolderTreeCatalog scans relative destination folders")
@@ -28,6 +33,76 @@ TEST_CASE("FolderTreeCatalog scans relative destination folders")
     CHECK(catalog.find_existing("20-29 Work/22 Clients").value_or("") ==
           "20-29 Work/22 Clients");
 }
+
+TEST_CASE("FolderTreeCatalog keeps folders that follow a large early branch", "[folder-scan-limit]")
+{
+    TempDir root;
+    constexpr int kEarlyBranchFolders = 600;
+    for (int i = 0; i < kEarlyBranchFolders; ++i) {
+        std::filesystem::create_directories(root.path() / "Archive" / ("Item " + std::to_string(i)));
+    }
+    std::filesystem::create_directories(root.path() / "Finanzen/Auto");
+
+    const auto catalog = FolderTreeCatalog::Catalog::scan(root.path());
+    CHECK(catalog.entries().size() == kEarlyBranchFolders + 3);
+    CHECK(catalog.find_existing("Finanzen/Auto").has_value());
+
+    bool offered = false;
+    const auto selection = FolderTreeLLMRouter::select(catalog, false, "Finance", "Car", {},
+        [&](const std::string& context, const LLMResponseConstraint&) {
+            const bool listed = context.find("\nFinanzen/Auto\n") != std::string::npos;
+            offered = offered || listed;
+            return std::string(listed ? R"({"targetFolder":"Finanzen/Auto","createFolder":false})"
+                                      : R"({"targetFolder":null,"createFolder":false})");
+        });
+    CHECK(offered);
+    REQUIRE(selection);
+    CHECK(selection->relative_path == "Finanzen/Auto");
+}
+
+TEST_CASE("FolderTreeCatalog drops the deepest folders first when the scan limit is reached", "[folder-scan-limit]")
+{
+    TempDir root;
+    std::filesystem::create_directories(root.path() / "A/A1/A2/A3");
+    std::filesystem::create_directories(root.path() / "B/B1");
+    std::filesystem::create_directories(root.path() / "C");
+    std::filesystem::create_directories(root.path() / ".hidden/Inside");
+    const auto paths = [&](std::size_t limit) {
+        const auto catalog = FolderTreeCatalog::Catalog::scan(root.path(), FolderTreeCatalog::kDefaultMaxDepth, limit);
+        std::vector<std::string> result;
+        for (const auto& entry : catalog.entries()) result.push_back(entry.relative_path);
+        return std::pair(result, catalog.truncated());
+    };
+    using Paths = std::vector<std::string>;
+
+    CHECK(paths(3) == std::pair(Paths{"A", "B", "C"}, true));
+    CHECK(paths(4) == std::pair(Paths{"A", "A/A1", "B", "C"}, true));
+    CHECK(paths(5) == std::pair(Paths{"A", "A/A1", "B", "B/B1", "C"}, true));
+    CHECK(paths(6) == std::pair(Paths{"A", "A/A1", "A/A1/A2", "B", "B/B1", "C"}, true));
+    // A tree that exactly fits is complete.
+    CHECK(paths(7) == std::pair(Paths{"A", "A/A1", "A/A1/A2", "A/A1/A2/A3", "B", "B/B1", "C"}, false));
+}
+
+#ifdef _WIN32
+TEST_CASE("FolderTreeCatalog does not descend into junctions", "[folder-scan-limit]")
+{
+    TempDir root;
+    std::filesystem::create_directories(root.path() / "Real/Child");
+    const auto native = [](const std::filesystem::path& path) {
+        return QDir::toNativeSeparators(QString::fromStdWString(path.wstring()));
+    };
+    REQUIRE(QProcess::execute("cmd", {"/c", "mklink", "/J", native(root.path() / "Real/Child/Loop"),
+                                      native(root.path() / "Real")}) == 0);
+
+    const auto catalog = FolderTreeCatalog::Catalog::scan(root.path());
+
+    const auto& entries = catalog.entries();
+    CHECK(std::count_if(entries.begin(), entries.end(), [](const auto& entry) {
+        return entry.relative_path == "Real/Child";
+    }) == 1);
+    CHECK_FALSE(catalog.truncated());
+}
+#endif
 
 TEST_CASE("FolderTreeCatalog reads complete direct sibling inventories safely", "[folder-allocation]")
 {
@@ -68,14 +143,13 @@ TEST_CASE("FolderStructurePattern inventories siblings of newly allocated parent
 {
     TempDir root;
     std::filesystem::create_directories(root.path() / "10-19 Finance/11 Invoices");
-    constexpr int kLargeFolderCount = 510;
-    for (int i = 0; i < kLargeFolderCount; ++i) {
-        std::filesystem::create_directories(root.path() / "20-29 Work/21 Projects/21.01 Current" /
-                                             ("Notes " + std::to_string(i)));
-    }
+    std::filesystem::create_directories(root.path() / "20-29 Work/21 Projects/21.01 Current");
     std::filesystem::create_directories(root.path() / "30-39 Reference/31 Books");
     std::filesystem::create_directories(root.path() / "90-99 Archive/91 Old");
-    const auto catalog = FolderTreeCatalog::Catalog::scan(root.path());
+    // A limit of two leaves the occupied 30-39 and 90-99 ranges out of the catalog.
+    const auto catalog = FolderTreeCatalog::Catalog::scan(root.path(), FolderTreeCatalog::kDefaultMaxDepth, 2);
+    REQUIRE(catalog.truncated());
+    REQUIRE_FALSE(catalog.find_existing("30-39 Reference").has_value());
     std::vector<std::string> parents;
     const auto allocated = FolderStructurePattern::allocate_proposed_path(catalog, "30-39 Research/Books",
         [&](std::string_view parent) -> std::optional<std::vector<FolderTreeCatalog::Entry>> {

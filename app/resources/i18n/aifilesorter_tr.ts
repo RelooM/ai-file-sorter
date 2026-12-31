@@ -3867,6 +3867,14 @@ Devam etmek için lütfen güncelleyin. Çıkmayı seçerseniz uygulama kapanaca
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Yeni klasör adlarındaki en fazla sözcük sayısını belirleyin. Mevcut klasörler, yerleşik ana kategoriler, kategori listelerinizdeki adlar ve kaydedilmiş adlar değişmez. Sayılar, rakam içeren sözcükler ve eklenen tarihler sayılmaz.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Okunacak en fazla klasör sayısı</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>“Mevcut klasör yapısını kullan” sıralaması için geçerlidir. Bu sınırı aşan klasörler, en derindekilerden başlanarak yok sayılır. Yüksek değerler her yeni dosyanın işlenmesini yavaşlatır.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

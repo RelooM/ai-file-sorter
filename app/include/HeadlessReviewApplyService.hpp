@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CategoryLanguage.hpp"
+#include "FolderScanLimit.hpp"
 #include "ReviewHistoryStore.hpp"
 #include "Types.hpp"
 
@@ -41,6 +42,8 @@ public:
         bool allow_new_folder_targets{false};
         /** @brief Language used by display labels when canonical labels are absent. */
         CategoryLanguage category_language{CategoryLanguage::English};
+        /** @brief Destination folder limit used when saving folder-tree routes. */
+        int max_scanned_folders{kDefaultScannedFolders};
         /** @brief Whether planned changes should be committed to storage and cache. */
         bool apply_changes{true};
     };

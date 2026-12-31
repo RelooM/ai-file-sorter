@@ -3865,6 +3865,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Задайте максимальное количество слов в именах новых папок. Существующие папки, встроенные основные категории, имена из ваших списков категорий и сохранённые имена не изменяются. Числа, слова с цифрами и добавленные даты не учитываются.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Максимум читаемых папок</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Применяется к сортировке «Использовать существующую структуру папок». Папки сверх этого предела не учитываются, начиная с самых глубоких. Чем больше значение, тем медленнее обрабатывается каждый новый файл.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

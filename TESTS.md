@@ -406,6 +406,14 @@ rejects leaked internal markers, allocation instructions and categorization
 wrappers. The regression runs without external prompt files, model weights or
 research tooling.
 
+Destination folder limit (`[folder-scan-limit]`):
+- `test_folder_tree_catalog.cpp`: folders after a large early branch are kept and offered to the model; at the limit the deepest folders are left out first, in a stable order, and the catalog reports it; junctions are not entered (Windows).
+- `test_sorting_rules.cpp`: **Maximum folders to read** defaults to 5000, persists within 100 to 20000, uses the default for missing or malformed values, and is mirrored by the dialog's spin box.
+- `test_content_context_routing.cpp`: routing offers only as many folders as configured, and a cut folder list is reported once per analysis.
+- `test_categorization_dialog.cpp` and `test_headless_analysis_command.cpp`: confirmed routes are saved against the folder list of the configured limit.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-scan-limit]"`.
+
 `tests/unit/test_sorting_rules.cpp` covers:
 - `Filename word limits default independently and persist within bounds`: image and
   document limits default to three, persist separately, and clamp invalid values
@@ -523,7 +531,7 @@ The `[consistency]` group also verifies that harmonization preserves active cate
 - `Content evidence reaches classification and routing independently of renaming`: image/document evidence survives a cache round trip and reaches both LLM stages separately from the path, including when preliminary labels differ from the model-selected destination.
 - `Source directories do not affect classification or routing requests`: identical image/document evidence and filenames in unrelated source directories produce identical classification and routing requests. Source paths remain distinct in review/cache records, content evidence is preserved, and destination choices remain available.
 - `Review plan reserves new numbers across batches and reuses proposed destinations`: deferred batches allocate distinct numbers for distinct labels, reuse an equivalent pending folder, preserve true on-disk existence flags, and do not create directories during analysis.
-- `Automatic folder allocation checks occupied IDs beyond the routing catalog`: archives over 500 folders preserve unique category and item IDs for fresh and cached proposals, reserve numbers across batches, reuse pending destinations, and recognize physical targets omitted from the prompt catalog. Applying the proposed directories leaves the archive valid under the Johnny.Decimal validator.
+- `Automatic folder allocation checks occupied IDs beyond the routing catalog`: archives with more folders than the configured limit preserve unique category and item IDs for fresh and cached proposals, reserve numbers across batches, reuse pending destinations, and recognize physical targets omitted from the prompt catalog. Applying the proposed directories leaves the archive valid under the Johnny.Decimal validator.
 - `Review plan matches pending labels only within the same literal parent`: equivalent code-prefixed labels reuse the first proposal with case, spacing, and Unicode normalization, without merging different roots, literal parents, or distinct labels.
 - `Review plan preserves meaningful numbers in literal and human labels`: literal year names, bare numeric names, and years inside convention-prefixed labels remain distinct.
 - `CategorizationService reuses weak Landscape proposals even when the range fills`: fresh and cached routes reuse the same pending child below the semantic-confidence threshold, including the range's last free number, persist corrected cache targets, and respect existing-only mode.
@@ -2961,6 +2969,7 @@ Run: `./build-tests/ai_file_sorter_tests "FolderTreeCatalog scans relative desti
 #### Test case: FolderTreeCatalog reads complete direct sibling inventories safely
 
 Purpose: Keep number allocation independent of the prompt catalog's entry limit.
+The related `[folder-scan-limit]` cases are listed under "Sorting Rules And Filename Length".
 Setup: Create more than 500 direct child folders, a nested descendant, a hidden child, and invalid or unavailable parent paths.
 Assertions: The inventory includes every routable direct child with its root-relative depth, excludes descendants and hidden folders, returns an empty catalog for an uncreated parent, and rejects unsafe or unreadable parents. Symlink escapes are checked when the host permits symlink creation.
 
@@ -2969,7 +2978,7 @@ Run: `./build-tests/ai_file_sorter_tests "[folder-allocation]"`
 #### Test case: FolderStructurePattern inventories siblings of newly allocated parents
 
 Purpose: Read the correct sibling inventory after an occupied area number changes a proposed parent's number.
-Setup: A large numbered archive contains an occupied `30-39` area; a proposal requests a new area and category.
+Setup: A numbered archive is read with a limit of two folders, which leaves out an occupied `30-39` area; a proposal requests a new area and category.
 Assertions: Allocation uses `40-49 Research/41 Books`, inventories the newly allocated parent, creates no directories, and rejects an unavailable inventory.
 
 Run: `./build-tests/ai_file_sorter_tests "[folder-allocation]"`

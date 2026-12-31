@@ -6,6 +6,7 @@
 #include <Language.hpp>
 #include <CategoryLanguage.hpp>
 #include "FilenameWordLimits.hpp"
+#include "FolderScanLimit.hpp"
 #include "FolderWordLimits.hpp"
 #include <string>
 #include <filesystem>
@@ -332,6 +333,16 @@ public:
      * @param words Zero for no limit, otherwise one to five words.
      */
     void set_subfolder_words(int words);
+    /**
+     * @brief Returns how many destination folders existing-folder sorting reads at most.
+     * @return Limit between 100 and 20000.
+     */
+    int get_max_scanned_folders() const;
+    /**
+     * @brief Sets the destination folder limit, clamped to the supported range.
+     * @param folders Maximum folders to read from 100 to 20000.
+     */
+    void set_max_scanned_folders(int folders);
     /**
      * @brief Returns whether image filename suggestions should include EXIF date/place prefixes.
      * @return True when EXIF date/place prefixes are enabled for image rename suggestions.
@@ -788,6 +799,7 @@ private:
     int document_filename_words{kDefaultFilenameWords};
     int folder_words{kNoFolderWordLimit};
     int subfolder_words{kNoFolderWordLimit};
+    int max_scanned_folders{kDefaultScannedFolders};
     bool document_options_expanded{false};
     bool rename_documents_only{false};
     bool process_documents_only{false};

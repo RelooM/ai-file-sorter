@@ -3867,6 +3867,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>새 폴더 이름의 최대 단어 수를 설정합니다. 기존 폴더, 기본 제공 주요 카테고리, 카테고리 목록의 이름, 저장된 이름은 바뀌지 않습니다. 숫자, 숫자가 포함된 단어, 추가된 날짜는 세지 않습니다.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>읽을 최대 폴더 수</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>“기존 폴더 구조 사용” 정렬에 적용됩니다. 이 한도를 넘는 폴더는 가장 깊은 폴더부터 무시됩니다. 값이 클수록 새 파일마다 처리 속도가 느려집니다.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

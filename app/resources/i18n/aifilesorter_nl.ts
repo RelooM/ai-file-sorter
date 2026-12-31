@@ -3867,6 +3867,14 @@ Werk bij om door te gaan. Als u ervoor kiest af te sluiten, wordt de toepassing 
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Stel het maximumaantal woorden in nieuwe mapnamen in. Bestaande mappen, ingebouwde hoofdcategorieën, namen uit uw categorielijsten en opgeslagen namen blijven ongewijzigd. Getallen, woorden met cijfers en toegevoegde datums tellen niet mee.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Maximaal aantal te lezen mappen</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Geldt voor sorteren met ‘Bestaande mapstructuur gebruiken’. Mappen boven deze limiet worden genegeerd, te beginnen met de diepste. Hogere waarden maken de verwerking van elk nieuw bestand trager.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

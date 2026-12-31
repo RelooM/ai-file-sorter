@@ -239,7 +239,9 @@ std::vector<CategorizedFile> prepare_cached_entries_for_sorting_mode(
     const std::string& destination_root,
     bool allow_new_folders,
     const std::vector<FolderStructurePluginProfile>& plugin_profiles,
-    const std::function<void()>& on_johnny_decimal_like_tree)
+    const std::function<void()>& on_johnny_decimal_like_tree,
+    int max_scanned_folders,
+    const std::function<void(const std::string&)>& report_progress)
 {
     if (!folder_tree_sorting) {
         for (auto& entry : entries) {
@@ -253,7 +255,19 @@ std::vector<CategorizedFile> prepare_cached_entries_for_sorting_mode(
         return entries;
     }
 
-    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(destination_root));
+    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(destination_root),
+        FolderTreeCatalog::kDefaultMaxDepth, max_scanned_folders);
+    // The one place that runs once per analysis, so a cut folder list is reported here only.
+    if (catalog.truncated()) {
+        if (const auto logger = Logger::get_logger("core_logger")) {
+            logger->warn("Folder scan limit reached: kept {} folders and left out the remaining, deepest ones. "
+                         "Raise 'Maximum folders to read' (MaxScannedFolders) in Sorting rules.",
+                         catalog.entries().size());
+        }
+        report_progress(fmt::format("[SCAN] Only {} destination folders were read; deeper folders are not "
+            "considered. Raise \"Maximum folders to read\" in Sorting rules to include them.",
+            catalog.entries().size()));
+    }
     const auto structure_profile = FolderStructurePattern::infer_profile(catalog, plugin_profiles);
     if (on_johnny_decimal_like_tree) {
         if (structure_profile.has_johnny_decimal_like_ranges) {
@@ -704,7 +718,9 @@ AnalysisRunResult AnalysisCoordinator::execute()
             app_.settings.get_effective_destination_folder(directory_path),
             app_.settings.get_suggest_new_folders(),
             app_.categorization_service.folder_structure_profiles(),
-            suggest_johnny_decimal_plugin);
+            suggest_johnny_decimal_plugin,
+            app_.settings.get_max_scanned_folders(),
+            [this](const std::string& message) { app_.append_progress(message); });
         std::vector<CategorizedFile> pending_renames;
         pending_renames.reserve(cached_entries.size());
         app_.already_categorized_files.clear();

@@ -3865,6 +3865,14 @@ Vinsamlegast uppfærðu til að halda áfram. Ef þú velur að hætta mun forri
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Stilltu hámarksfjölda orða í nýjum möppuheitum. Fyrirliggjandi möppur, innbyggðir aðalflokkar, heiti úr flokkalistunum þínum og vistuð heiti haldast óbreytt. Tölur, orð með tölustöfum og viðbættar dagsetningar teljast ekki með.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Hámarksfjöldi mappa sem er lesinn</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Gildir um flokkun með „Nota fyrirliggjandi möppuskipulag“. Möppur umfram þetta hámark eru hunsaðar, þær dýpstu fyrst. Hærri gildi gera vinnslu hverrar nýrrar skrár hægari.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>
