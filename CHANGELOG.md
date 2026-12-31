@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fixed saved categories and folder suggestions being erased when the AI model could not choose a folder, for example while it was offline or after you stopped the analysis.
+
 ## [2.1.2] - 2026-12-07
 
 - Find and manage all plugins from **Plugins → Manage plugins**, with separate tabs for folder structure and storage plugins.

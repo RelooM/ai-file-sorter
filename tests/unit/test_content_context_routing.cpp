@@ -1323,6 +1323,50 @@ TEST_CASE("Cancelled content analysis does not persist an unavailable outcome", 
     CHECK(completions == 2);
 }
 
+namespace {
+/** @brief A folder holding one text document whose content is analyzed in repeated runs. */
+struct DocumentFixture {
+    QtAppContext qt;
+    TempDir config, source;
+    EnvVarGuard config_guard{"AI_FILE_SORTER_CONFIG_DIR", config.path().string()};
+    Settings settings;
+    std::shared_ptr<std::vector<Request>> requests = std::make_shared<std::vector<Request>>();
+    std::function<void(AnalysisWorkflowContext&)> configure;
+    std::function<std::string()> summarize = [] {
+        return std::string(R"({"summary":"Customer data retention agreement.","filename":"privacy_policy"})");
+    };
+    int summaries = 0;
+    std::unique_ptr<DatabaseManager> database;
+
+    explicit DocumentFixture(bool rename_only)
+    {
+        settings.set_sorting_mode(SortingMode::GeneratedCategories);
+        settings.set_categorize_files(true);
+        settings.set_analyze_documents_by_content(true);
+        settings.set_analyze_images_by_content(false);
+        settings.set_offer_rename_documents(true);
+        settings.set_rename_documents_only(rename_only);
+        settings.set_use_consistency_hints(false);
+        std::ofstream(source.path() / "note.txt") << "Customer privacy and retention requirements.";
+        database = std::make_unique<DatabaseManager>(settings.get_config_dir());
+    }
+
+    WorkflowResult run()
+    {
+        WorkflowHooks hooks{{}, [this] {
+            ++summaries;
+            return summarize();
+        }, configure};
+        return run_cached_image_workflow(settings, *database, source.path(), requests, hooks);
+    }
+
+    std::optional<CategorizedFile> saved(const std::string& file = "note.txt")
+    {
+        return database->get_categorized_file(source.path().string(), file, FileType::File);
+    }
+};
+} // namespace
+
 TEST_CASE("Numbered folder allocation stays within exhausted ranges", "[content-routing]")
 {
     std::vector<FolderTreeCatalog::Entry> entries;
@@ -1420,4 +1464,144 @@ TEST_CASE("Folder destination selection survives invalid preliminary categories"
     CHECK(result.front().canonical_subcategory == "Software");
     CHECK_FALSE(result.front().target_folder_suggested_new);
     CHECK_FALSE(std::filesystem::exists(archive.path() / "Utilities"));
+}
+
+namespace {
+/** @brief A saved Documents/Invoices file whose folder is chosen again by a model that may fail. */
+struct SavedRouteFixture {
+    TempDir config, data;
+    EnvVarGuard config_guard{"AI_FILE_SORTER_CONFIG_DIR", config.path().string()};
+    Settings settings;
+    std::string dir = Utils::path_to_utf8(data.path());
+    std::string name = "invoice.pdf";
+    std::string fingerprint;
+    std::unique_ptr<DatabaseManager> database;
+    std::atomic<bool> stop{false};
+
+    explicit SavedRouteFixture(CategoryLanguage language)
+    {
+        settings.set_use_consistency_hints(false);
+        settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+        settings.set_suggest_new_folders(true);
+        settings.set_category_language(language);
+        settings.set_sort_folder(dir);
+        std::filesystem::create_directories(data.path() / "Documents");
+        fingerprint = FolderTreeCatalog::Catalog::scan(data.path()).fingerprint();
+        database = std::make_unique<DatabaseManager>(settings.get_config_dir());
+    }
+
+    /** @brief Save the category and a proposed folder. */
+    void save()
+    {
+        const auto resolved = database->resolve_category("Documents", "Invoices");
+        REQUIRE(database->insert_or_update_file_with_categorization(name, "F", dir, resolved, false));
+        database->upsert_category_translation(resolved.taxonomy_id, CategoryLanguage::German, "Dokumente", "Rechnungen");
+        DatabaseManager::FolderTreeRoutingRecord route;
+        route.destination_root = dir;
+        route.tree_fingerprint = fingerprint;
+        route.allow_new_folders = true;
+        route.semantic_category = "Documents";
+        route.semantic_subcategory = "Invoices";
+        route.target_folder_relative_path = "Documents/Invoices";
+        route.target_folder_suggested_new = true;
+        REQUIRE(database->insert_or_update_folder_tree_routing(name, "F", dir, route));
+    }
+
+    CategorizedFile run(const std::function<std::string(const Request&)>& respond)
+    {
+        stop = false;
+        CategorizationService service(settings, *database, nullptr);
+        const auto result = service.categorize_entries(
+            {{Utils::path_to_utf8(data.path() / name), name, FileType::File}}, true, stop, {}, {}, {}, {},
+            [&] { return std::make_unique<RoutingLLM>(std::make_shared<std::vector<Request>>(), respond); });
+        REQUIRE(result.size() == 1);
+        return result.front();
+    }
+
+    std::string fail(const std::string& failure)
+    {
+        if (failure == "no folder") return R"({"targetFolder":null,"createFolder":false})";
+        if (failure == "stopped") stop = true;
+        throw std::runtime_error("Network Error: " + failure);
+    }
+
+    std::optional<CategorizedFile> saved() { return database->get_categorized_file(dir, name, FileType::File); }
+    std::optional<DatabaseManager::FolderTreeRoutingRecord> saved_route()
+    {
+        return database->get_folder_tree_routing(name, FileType::File, dir, dir, fingerprint, true,
+                                                 "Documents", "Invoices");
+    }
+};
+} // namespace
+
+TEST_CASE("A failed folder choice after the folder tree changes keeps the saved category and route",
+          "[content-routing]")
+{
+    const std::string failure = GENERATE("offline", "no folder", "stopped");
+    CAPTURE(failure);
+    SavedRouteFixture fixture(CategoryLanguage::English);
+    fixture.save();
+    std::filesystem::create_directories(fixture.data.path() / "Other");
+
+    const auto result = fixture.run([&](const Request&) { return fixture.fail(failure); });
+    CHECK(result.canonical_category == "Documents");
+    CHECK(result.canonical_subcategory == "Invoices");
+    CHECK(result.target_folder_relative_path.empty());
+    CHECK(result.folder_tree_mode); // Never sorted into a category folder instead.
+    REQUIRE(fixture.saved());
+    CHECK(fixture.saved()->category == "Documents");
+    CHECK(fixture.saved()->subcategory == "Invoices");
+    CHECK(fixture.saved_route());
+}
+
+TEST_CASE("A failed folder choice leaves a file without a saved category unassigned", "[content-routing]")
+{
+    SavedRouteFixture fixture(CategoryLanguage::English);
+    const auto result = fixture.run([&](const Request& request) {
+        return request.context.find(FolderTreeCatalog::kPromptMarker) == std::string::npos
+            ? std::string("Documents : Invoices") : fixture.fail("offline");
+    });
+    CHECK(result.category.empty());
+    CHECK(result.taxonomy_id == -1);
+    CHECK_FALSE(result.folder_tree_mode);
+    CHECK_FALSE(fixture.saved());
+}
+
+TEST_CASE("An analysis run without the text model keeps saved categories and names", "[content-routing]")
+{
+    DocumentFixture fixture(false);
+    TempDir destination;
+    std::filesystem::create_directories(destination.path() / "Archive");
+    fixture.settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    fixture.settings.set_suggest_new_folders(true);
+    fixture.settings.set_destination_folder(destination.path().string());
+    bool offline = false;
+    fixture.configure = [&](AnalysisWorkflowContext& context) {
+        context.make_llm_client = [&] {
+            return std::make_unique<RoutingLLM>(fixture.requests, [&](const Request& request) -> std::string {
+                if (offline) throw std::runtime_error("Network Error: offline");
+                if (request.context.find(FolderTreeSelectionContract::kProposalMarker) != std::string::npos)
+                    return R"({"targetFolder":"Finance/Receipts","createFolder":true})";
+                if (request.context.find(FolderTreeCatalog::kPromptMarker) != std::string::npos)
+                    return R"({"targetFolder":null,"createFolder":false})";
+                return "Finance : Receipts";
+            }, [&] { return fixture.summarize(); });
+        };
+    };
+    REQUIRE(fixture.run().result.status == AnalysisRunStatus::Completed);
+    const auto before = fixture.saved();
+    REQUIRE(before);
+    REQUIRE(before->category == "Finance");
+    REQUIRE_FALSE(before->suggested_name.empty());
+
+    std::filesystem::create_directories(destination.path() / "Other");
+    offline = true;
+    const auto rerun = fixture.run();
+    REQUIRE(rerun.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(fixture.saved());
+    CHECK(fixture.saved()->category == "Finance");
+    CHECK(fixture.saved()->subcategory == "Receipts");
+    CHECK(fixture.saved()->suggested_name == before->suggested_name);
+    REQUIRE(rerun.review.size() == 1);
+    CHECK(rerun.review.front().target_folder_relative_path.empty());
 }

@@ -1767,17 +1767,34 @@ std::optional<CategorizedFile> CategorizationService::categorize_single_entry(
         }
     }
 
-    if (auto retry = handle_empty_result(entry,
-                                         dir_path,
-                                         resolved,
-                                         use_consistency_hints,
-                                         is_local_llm,
-                                         recategorization_callback)) {
+    // Without a folder, a saved category stays in the review and in the cache; only its target is missing.
+    bool kept_saved_category = false;
+    if (resolved.taxonomy_id == -1 && settings.get_sorting_mode() == SortingMode::ExistingFolderTree) {
+        const auto saved = db_manager.get_categorized_file(dir_path, entry.file_name, entry.type);
+        if (saved && !saved->category.empty()) {
+            resolved = {saved->taxonomy_id, saved->category, saved->subcategory};
+            resolved.folder_tree_mode = true;
+            resolved.folder_tree_allow_new_folders = settings.get_suggest_new_folders();
+            kept_saved_category = true;
+        }
+    }
+
+    if (kept_saved_category) {
+        if (core_logger) {
+            core_logger->warn("No target folder for '{}'; keeping its saved category.", entry.file_name);
+        }
+    } else if (auto retry = handle_empty_result(entry,
+                                                dir_path,
+                                                resolved,
+                                                use_consistency_hints,
+                                                is_local_llm,
+                                                recategorization_callback)) {
         return retry;
     }
 
     // An unassigned review row must not become a cached categorization or a learned hint.
-    if (resolved.taxonomy_id != -1 && !resolved.category.empty() && !resolved.subcategory.empty()) {
+    if (!kept_saved_category &&
+        resolved.taxonomy_id != -1 && !resolved.category.empty() && !resolved.subcategory.empty()) {
         update_storage_with_result(entry,
                                    dir_path,
                                    resolved,
