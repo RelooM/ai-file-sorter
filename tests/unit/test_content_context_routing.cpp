@@ -1466,6 +1466,86 @@ TEST_CASE("Folder destination selection survives invalid preliminary categories"
     CHECK_FALSE(std::filesystem::exists(archive.path() / "Utilities"));
 }
 
+TEST_CASE("Stored new-folder routes are reused only in the category language that named them",
+          "[content-routing][folder-language]")
+{
+    TempDir config;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_use_consistency_hints(false);
+    settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    settings.set_suggest_new_folders(true);
+    TempDir data;
+    const auto dir = Utils::path_to_utf8(data.path());
+    std::filesystem::create_directories(data.path() / "Documents");
+    settings.set_sort_folder(dir);
+    DatabaseManager database(settings.get_config_dir());
+    const std::string name = "invoice.pdf";
+    const auto resolved = database.resolve_category("Documents", "Invoices");
+    REQUIRE(database.insert_or_update_file_with_categorization(name, "F", dir, resolved, false, {}, false));
+    database.upsert_category_translation(resolved.taxonomy_id, CategoryLanguage::German, "Dokumente", "Rechnungen");
+
+    // A route written before languages were recorded.
+    const auto seed = [&](const std::string& target, bool suggested_new) {
+        DatabaseManager::FolderTreeRoutingRecord route;
+        route.destination_root = dir;
+        route.tree_fingerprint = FolderTreeCatalog::Catalog::scan(data.path()).fingerprint();
+        route.allow_new_folders = true;
+        route.semantic_category = "Documents";
+        route.semantic_subcategory = "Invoices";
+        route.target_folder_relative_path = target;
+        route.target_folder_suggested_new = suggested_new;
+        route.target_folder_exists = !suggested_new;
+        REQUIRE(database.insert_or_update_folder_tree_routing(name, "F", dir, route));
+    };
+    auto requests = std::make_shared<std::vector<Request>>();
+    std::string proposal = "Documents/Rechnungen";
+    const auto run = [&](CategoryLanguage language) {
+        settings.set_category_language(language);
+        requests->clear();
+        CategorizationService service(settings, database, nullptr);
+        std::atomic<bool> stop{false};
+        const auto result = service.categorize_entries(
+            {{Utils::path_to_utf8(data.path() / name), name, FileType::File}}, true, stop, {}, {}, {}, {},
+            [&] {
+                return std::make_unique<RoutingLLM>(requests, [&](const Request& request) {
+                    return request.context.find(FolderTreeSelectionContract::kProposalMarker) != std::string::npos
+                        ? R"({"targetFolder":")" + proposal + R"(","createFolder":true})"
+                        : std::string(R"({"targetFolder":null,"createFolder":false})");
+                });
+            });
+        REQUIRE(result.size() == 1);
+        return result.front().target_folder_relative_path;
+    };
+
+    SECTION("legacy new-folder routes are regenerated once for another language") {
+        seed("Documents/Invoices", true);
+        CHECK(run(CategoryLanguage::German) == "Documents/Rechnungen");
+        REQUIRE(requests->size() == 2);
+        CHECK(requests->back().context.find("German") != std::string::npos);
+        CHECK(run(CategoryLanguage::German) == "Documents/Rechnungen");
+        CHECK(requests->empty());
+    }
+    SECTION("legacy routes keep working for English") {
+        seed("Documents/Invoices", true);
+        CHECK(run(CategoryLanguage::English) == "Documents/Invoices");
+        CHECK(requests->empty());
+    }
+    SECTION("routes to folders on disk are reused in every language") {
+        std::filesystem::create_directories(data.path() / "Documents" / "Invoices");
+        seed("Documents/Invoices", false);
+        CHECK(run(CategoryLanguage::German) == "Documents/Invoices");
+        CHECK(requests->empty());
+    }
+    SECTION("switching the language renames proposals") {
+        CHECK(run(CategoryLanguage::German) == "Documents/Rechnungen");
+        proposal = "Documents/Invoices";
+        CHECK(run(CategoryLanguage::English) == "Documents/Invoices");
+        REQUIRE(requests->size() == 2);
+        CHECK(requests->back().context.find("New folder language") == std::string::npos);
+    }
+}
+
 namespace {
 /** @brief A saved Documents/Invoices file whose folder is chosen again by a model that may fail. */
 struct SavedRouteFixture {
@@ -1490,7 +1570,7 @@ struct SavedRouteFixture {
         database = std::make_unique<DatabaseManager>(settings.get_config_dir());
     }
 
-    /** @brief Save the category and a proposed folder. */
+    /** @brief Save the category and a proposed folder from before languages were recorded. */
     void save()
     {
         const auto resolved = database->resolve_category("Documents", "Invoices");
@@ -1534,8 +1614,35 @@ struct SavedRouteFixture {
 };
 } // namespace
 
+TEST_CASE("A saved folder proposal is kept until another language replaces it", "[content-routing][folder-language]")
+{
+    const std::string failure = GENERATE("offline", "no folder", "stopped");
+    CAPTURE(failure);
+    SavedRouteFixture fixture(CategoryLanguage::German);
+    fixture.save();
+
+    const auto kept = fixture.run([&](const Request&) { return fixture.fail(failure); });
+    CHECK(kept.target_folder_relative_path == "Documents/Invoices");
+    CHECK(kept.canonical_category == "Documents");
+    REQUIRE(fixture.saved());
+    CHECK(fixture.saved()->category == "Documents");
+    CHECK(fixture.saved()->subcategory == "Invoices");
+    REQUIRE(fixture.saved_route());
+    CHECK(fixture.saved_route()->target_folder_relative_path == "Documents/Invoices");
+    CHECK(fixture.saved_route()->folder_language.empty());
+
+    const auto replaced = fixture.run([](const Request& request) {
+        return request.context.find(FolderTreeSelectionContract::kProposalMarker) != std::string::npos
+            ? std::string(R"({"targetFolder":"Documents/Rechnungen","createFolder":true})")
+            : std::string(R"({"targetFolder":null,"createFolder":false})");
+    });
+    CHECK(replaced.target_folder_relative_path == "Documents/Rechnungen");
+    REQUIRE(fixture.saved_route());
+    CHECK(fixture.saved_route()->folder_language == "German");
+}
+
 TEST_CASE("A failed folder choice after the folder tree changes keeps the saved category and route",
-          "[content-routing]")
+          "[content-routing][folder-language]")
 {
     const std::string failure = GENERATE("offline", "no folder", "stopped");
     CAPTURE(failure);
@@ -1567,8 +1674,10 @@ TEST_CASE("A failed folder choice leaves a file without a saved category unassig
     CHECK_FALSE(fixture.saved());
 }
 
-TEST_CASE("An analysis run without the text model keeps saved categories and names", "[content-routing]")
+TEST_CASE("An analysis run without the text model keeps saved categories and names", "[content-routing][folder-language]")
 {
+    const auto language = GENERATE(CategoryLanguage::English, CategoryLanguage::German);
+    CAPTURE(categoryLanguageDisplay(language));
     DocumentFixture fixture(false);
     TempDir destination;
     std::filesystem::create_directories(destination.path() / "Archive");
@@ -1594,7 +1703,8 @@ TEST_CASE("An analysis run without the text model keeps saved categories and nam
     REQUIRE(before->category == "Finance");
     REQUIRE_FALSE(before->suggested_name.empty());
 
-    std::filesystem::create_directories(destination.path() / "Other");
+    fixture.settings.set_category_language(language);
+    if (language == CategoryLanguage::English) std::filesystem::create_directories(destination.path() / "Other");
     offline = true;
     const auto rerun = fixture.run();
     REQUIRE(rerun.result.status == AnalysisRunStatus::Completed);
@@ -1603,5 +1713,6 @@ TEST_CASE("An analysis run without the text model keeps saved categories and nam
     CHECK(fixture.saved()->subcategory == "Receipts");
     CHECK(fixture.saved()->suggested_name == before->suggested_name);
     REQUIRE(rerun.review.size() == 1);
-    CHECK(rerun.review.front().target_folder_relative_path.empty());
+    CHECK(rerun.review.front().target_folder_relative_path ==
+          (language == CategoryLanguage::English ? "" : "Finance/Receipts"));
 }

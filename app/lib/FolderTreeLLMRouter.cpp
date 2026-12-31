@@ -95,6 +95,12 @@ struct Comparison {
         auto context = FolderTreeCatalog::build_candidate_prompt_context(
             catalog, catalog.entries(), true, category, subcategory, profiles);
         context += FolderTreeSelectionContract::proposal_instruction();
+        if (!options.new_folder_language.empty()) {
+            context += "\nNew folder language:\n"
+                "Name every NEW folder segment in " + options.new_folder_language +
+                ", translating English preliminary labels. Copy existing parent folder names exactly as listed, "
+                "without translating them. Keep proper nouns, identifiers and folder numbers unchanged.\n";
+        }
         if (options.compare_purpose) context += FolderTreeSelectionContract::purpose_comparison_instruction();
         const auto constraint = FolderTreeSelectionContract::proposal_constraint();
         for (int attempt = 0; attempt < kResponseAttempts; ++attempt) {

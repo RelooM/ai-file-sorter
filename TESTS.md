@@ -368,6 +368,13 @@ Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "Taxonomy*,Dat
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[sorting-rules],[content-routing]"`.
 
+New-folder language coverage (`[folder-language]`):
+- `test_folder_tree_llm_router.cpp`: only the proposal request gains the language instruction, it reaches the local prompt builder, and non-ASCII folder names are accepted.
+- `test_content_context_routing.cpp`: saved suggestions are reused only in the language that named them; legacy rows count as English and routes to folders on disk are always reused. A failed, stopped or empty folder choice never erases a saved category, name or route.
+- `test_categorization_dialog.cpp` and `test_headless_analysis_command.cpp`: confirmed routes record the category language, hand-typed targets stay marked as the user's choice, and an unchanged saved proposal keeps its recorded language.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-language]"`.
+
 Prompt regressions in `test_local_llm_prompt_builder.cpp`,
 `test_folder_tree_catalog.cpp`, and `test_folder_tree_llm_router.cpp` also run
 with `[folder-response],[llm-routing]`. They cover separate selection/proposal

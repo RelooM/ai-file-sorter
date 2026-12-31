@@ -2107,3 +2107,51 @@ TEST_CASE("HeadlessAnalysisCommand recursive Rename changes files and leaves fol
     CHECK(apply.value(QStringLiteral("renamedCount")).toInt() == 1);
     CHECK(apply.value(QStringLiteral("movedCount")).toInt() == 0);
 }
+
+TEST_CASE("HeadlessReviewApplyService tags proposed folder-tree routes with the category language",
+          "[folder-language]")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QTemporaryDir config_root;
+    REQUIRE(config_root.isValid());
+    ScopedEnvironmentVariable config_env("AI_FILE_SORTER_CONFIG_DIR", config_root.path().toUtf8());
+
+    const std::filesystem::path target =
+        std::filesystem::path(dir.filePath(QStringLiteral("target")).toStdString());
+    REQUIRE(QDir().mkpath(QString::fromStdString(Utils::path_to_utf8(target))));
+    make_file_at(target / "scan.txt");
+    const std::string base = normalized_path_key(target);
+
+    CategorizedFile entry;
+    entry.file_path = base;
+    entry.file_name = "scan.txt";
+    entry.type = FileType::File;
+    entry.category = "Documents";
+    entry.subcategory = "Invoices";
+    entry.folder_tree_mode = true;
+    entry.target_folder_relative_path = "Dokumente/Rechnungen";
+    entry.target_folder_suggested_new = true;
+    entry.folder_tree_allow_new_folders = true;
+    entry.rename_only = true;
+    entry.suggested_name = "rechnung.txt";
+
+    Settings settings;
+    DatabaseManager db(settings.get_config_dir());
+    LocalFsProvider storage_provider;
+    HeadlessReviewApplyService service(&db, storage_provider, nullptr);
+    HeadlessReviewApplyService::Options options;
+    options.base_dir = base;
+    options.undo_dir = Utils::path_to_utf8(std::filesystem::path(dir.path().toStdString()) / "undo");
+    options.category_language = CategoryLanguage::German;
+    options.apply_changes = true;
+    options.apply_suggested_names = true;
+
+    REQUIRE(service.apply({entry}, options).renamed_count == 1);
+    const auto fingerprint = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(base)).fingerprint();
+    const auto resolved = db.resolve_category_for_language("Documents", "Invoices", CategoryLanguage::German);
+    const auto record = db.get_folder_tree_routing("rechnung.txt", FileType::File, base, base, fingerprint, true,
+                                                   resolved.category, resolved.subcategory);
+    REQUIRE(record.has_value());
+    CHECK(record->folder_language == "German");
+}

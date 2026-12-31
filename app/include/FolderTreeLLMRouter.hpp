@@ -10,6 +10,8 @@ struct FolderTreeRoutingOptions {
     bool compare_purpose{false};
     /** @brief Reconsider existing paths proposed after abstention instead of trusting their validity alone. */
     bool verify_existing_proposals{false};
+    /** @brief Language name for NEW folder segments; empty keeps the English default prompts unchanged. */
+    std::string new_folder_language{};
 };
 
 /** @brief Content-driven destination comparisons; the model, not lexical scores, chooses every finalist. */

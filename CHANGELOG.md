@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- With **Use existing folder structure**, newly suggested subfolders are now named in your category language instead of English. Existing folders keep their names. English suggestions saved earlier are replaced the next time you sort in another language. Folders you typed by hand before this version count as English too, so they may be replaced once if your category language is not English.
 - Fixed saved categories and folder suggestions being erased when the AI model could not choose a folder, for example while it was offline or after you stopped the analysis.
 
 ## [2.1.2] - 2026-12-07

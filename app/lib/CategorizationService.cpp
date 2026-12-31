@@ -1263,6 +1263,8 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         FolderTreeCatalog::best_semantic_match(catalog, semantic.category, semantic.subcategory);
     const auto plugin_profiles = folder_structure_profiles();
     const auto structure_profile = FolderStructurePattern::infer_profile(catalog, plugin_profiles);
+    const CategoryLanguage language = settings.get_category_language();
+    const std::string language_name = categoryLanguageDisplay(language);
 
     auto reuse_pending_proposal = [&](FolderTreeCatalog::Selection selection) {
         if (!allow_new || !selection.suggested_new) {
@@ -1317,6 +1319,7 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         record.target_folder_relative_path = selection.relative_path;
         record.target_folder_suggested_new = selection.suggested_new;
         record.target_folder_exists = selection.exists;
+        record.folder_language = language_name;
         db_manager.insert_or_update_folder_tree_routing(display_name,
                                                         file_type_cache_label(file_type),
                                                         dir_path,
@@ -1346,6 +1349,7 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
             ? FolderTreeCatalog::resolve_target_path(*allocated, *physical_siblings, allow_new) : std::nullopt;
     };
 
+    std::optional<FolderTreeCatalog::Selection> other_language_proposal;
     if (auto cached = db_manager.get_folder_tree_routing(display_name,
                                                          file_type,
                                                          dir_path,
@@ -1357,7 +1361,13 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         if (auto selection = FolderTreeCatalog::resolve_target_path(cached->target_folder_relative_path,
                                                                     catalog,
                                                                     allow_new)) {
-            if (const auto selected = validate_proposal(*selection)) {
+            // A proposed name only carries over within its language; folders on disk keep theirs.
+            const bool other_language = selection->suggested_new && cached->folder_language != "*" &&
+                (cached->folder_language.empty() ? categoryLanguageDisplay(CategoryLanguage::English)
+                                                 : cached->folder_language) != language_name;
+            if (other_language) {
+                other_language_proposal = selection;
+            } else if (const auto selected = validate_proposal(*selection)) {
                 persist_route(*selected);
                 auto routed = attach_selection(*selected);
                 emit_progress_message(progress_callback, "ROUTE-CACHE", display_name, routed, display_path, prompt_path);
@@ -1367,6 +1377,10 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
     }
 
     std::optional<FolderTreeCatalog::Selection> selection;
+    FolderTreeRoutingOptions routing_options;
+    if (language != CategoryLanguage::English) {
+        routing_options.new_folder_language = language_name;
+    }
 
     try {
         selection = FolderTreeLLMRouter::select(planning_catalog, allow_new,
@@ -1383,10 +1397,18 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
                 // Planning entries include uncreated proposals; validate physical flags and numbering before retry ends.
                 const auto physical = FolderTreeCatalog::resolve_target_path(candidate.relative_path, catalog, allow_new);
                 return physical ? validate_proposal(*physical) : std::nullopt;
-            });
+            }, routing_options);
     } catch (const std::exception& ex) {
         if (core_logger) {
             core_logger->warn("Folder-tree routing LLM failed for '{}': {}", display_name, ex.what());
+        }
+    }
+    if (!selection && other_language_proposal) {
+        // Nothing replaced the saved proposal: use it, and leave its row alone so its language is retried later.
+        if (const auto kept = validate_proposal(*other_language_proposal)) {
+            auto routed = attach_selection(*kept);
+            emit_progress_message(progress_callback, "ROUTE-CACHE", display_name, routed, display_path, prompt_path);
+            return routed;
         }
     }
     if (!selection) {

@@ -266,7 +266,8 @@ void persist_folder_tree_route(DatabaseManager& db_manager,
                                bool allow_new_folders,
                                bool target_exists,
                                bool target_suggested_new,
-                               const DatabaseManager::ResolvedCategory& resolved)
+                               const DatabaseManager::ResolvedCategory& resolved,
+                               CategoryLanguage category_language)
 {
     if (destination_root.empty() || target_folder.empty() ||
         resolved.category.empty() || resolved.subcategory.empty()) {
@@ -297,6 +298,7 @@ void persist_folder_tree_route(DatabaseManager& db_manager,
     route.target_folder_relative_path = validation.normalized_path;
     route.target_folder_suggested_new = target_suggested_new;
     route.target_folder_exists = target_exists;
+    route.folder_language = categoryLanguageDisplay(category_language);
     db_manager.insert_or_update_folder_tree_routing(cache_file_name,
                                                     entry.type == FileType::Directory ? "D" : "F",
                                                     cache_dir,
@@ -473,7 +475,8 @@ void HeadlessReviewApplyService::apply_entry(const CategorizedFile& entry,
                                               entry.folder_tree_allow_new_folders,
                                           entry.target_folder_exists,
                                           entry.target_folder_suggested_new,
-                                          resolved);
+                                          resolved,
+                                          options.category_language);
             }
         }
         result.entries.push_back(std::move(entry_result));
@@ -599,7 +602,8 @@ void HeadlessReviewApplyService::apply_entry(const CategorizedFile& entry,
                                       allow_new,
                                       true,
                                       false,
-                                      resolved);
+                                      resolved,
+                                      options.category_language);
         }
         result.entries.push_back(std::move(entry_result));
         return;
