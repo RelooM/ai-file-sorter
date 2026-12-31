@@ -392,6 +392,13 @@ std::string content_analyzer_id(const Settings& settings, bool image)
         word_suffix(settings.get_document_filename_words());
 }
 
+/** @brief True if the suggested name is the file's own name. */
+bool suggests_own_name(const CategorizedFile& entry)
+{
+    return QString::fromStdString(entry.suggested_name)
+        .compare(QString::fromStdString(entry.file_name), Qt::CaseInsensitive) == 0;
+}
+
 std::vector<CategorizedFile> refresh_stale_content_entries(
     DatabaseManager& database, const Settings& settings,
     std::vector<CategorizedFile> entries,
@@ -412,6 +419,11 @@ std::vector<CategorizedFile> refresh_stale_content_entries(
             const auto evidence = key ? cache.find(*key) : std::nullopt;
             if (evidence) {
                 entry.learning_context = (image ? "Image description: " : "Document summary: ") + evidence->description;
+                const bool rename_only = image ? settings.get_rename_images_only() : settings.get_rename_documents_only();
+                if (!rename_only && database.get_categorization_policy(entry.file_path, entry.file_name, entry.type) ==
+                                        kContentRefreshPolicy) {
+                    pending_refresh.insert(entry_key(entry)); // An earlier run ended before replacing the category.
+                }
             } else {
                 entry.learning_context.clear();
                 if (key && !cache.find_unavailable(*key)) pending_refresh.insert(entry_key(entry));
@@ -572,9 +584,12 @@ AnalysisRunResult AnalysisCoordinator::execute()
             });
         }
         std::unordered_set<std::string> renamed_files;
+        std::unordered_map<std::string, std::string> saved_names;
         for (const auto& entry : raw_cached_entries) {
             if (entry.rename_applied) {
                 renamed_files.insert(file_key(entry));
+            } else if (!entry.suggested_name.empty() && !suggests_own_name(entry)) {
+                saved_names.emplace(file_key(entry), entry.suggested_name);
             }
         }
         std::unordered_set<std::string> pending_content_refresh;
@@ -653,8 +668,34 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 app_.settings.get_category_language());
             return attach_folder_tree_metadata(resolved);
         };
+        // Files that are listed again only for a new folder keep the name saved for them.
+        auto keep_saved_name = [&](const FileEntry& entry, const std::string& suggested_name) {
+            const auto key = entry_key(entry);
+            const auto saved = saved_names.find(key);
+            return saved == saved_names.end() || content_refresh_keys.contains(key) ? suggested_name : saved->second;
+        };
+        // A rerun may replace what is saved for a file, but never leaves it with less.
+        auto store_rerun_result = [this, &is_missing_category_label](
+                                      const std::string& file_name, FileType type, const std::string& directory,
+                                      DatabaseManager::ResolvedCategory resolved, bool used_consistency,
+                                      std::string suggested_name, bool rename_only, bool rename_applied) {
+            auto& database = app_.db_manager;
+            const auto saved = database.get_categorized_file(directory, file_name, type);
+            const bool refresh_pending =
+                database.get_categorization_policy(directory, file_name, type) == kContentRefreshPolicy;
+            if (saved && resolved.category.empty() && !is_missing_category_label(saved->category)) {
+                resolved.taxonomy_id = saved->taxonomy_id;
+                resolved.category = saved->category;
+                resolved.subcategory = saved->subcategory;
+            }
+            if (saved && suggested_name.empty()) suggested_name = saved->suggested_name;
+            database.insert_or_update_file_with_categorization(file_name, type == FileType::Directory ? "D" : "F",
+                directory, resolved, used_consistency, suggested_name, rename_only, rename_applied);
+            if (refresh_pending) database.set_categorization_policy(directory, file_name, type, kContentRefreshPolicy);
+        };
         auto persist_rename_only_progress =
-            [this, &is_missing_category_label](const FileEntry& entry, const std::string& suggested_name) {
+            [this, &is_missing_category_label, &store_rerun_result, &keep_saved_name](
+                const FileEntry& entry, const std::string& suggested_name) {
                 const auto entry_path = Utils::utf8_to_path(entry.full_path);
                 const std::string dir_path = Utils::path_to_utf8(entry_path.parent_path());
                 const auto cached_entry =
@@ -687,17 +728,12 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     used_consistency = cached_entry->used_consistency_hints;
                 }
 
-                const std::string file_type_label = (entry.type == FileType::Directory) ? "D" : "F";
-                app_.db_manager.insert_or_update_file_with_categorization(entry.file_name,
-                                                                          file_type_label,
-                                                                          dir_path,
-                                                                          resolved,
-                                                                          used_consistency,
-                                                                          suggested_name,
-                                                                          true);
+                store_rerun_result(entry.file_name, entry.type, dir_path, resolved, used_consistency,
+                                   keep_saved_name(entry, suggested_name), true, false);
             };
         auto persist_llm_suggestion_progress =
-            [this, &is_missing_category_label](const FileEntry& entry, const std::string& suggested_name) {
+            [this, &is_missing_category_label, &store_rerun_result, &keep_saved_name](
+                const FileEntry& entry, const std::string& suggested_name) {
                 if (suggested_name.empty()) {
                     return;
                 }
@@ -735,15 +771,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     rename_applied = cached_entry->rename_applied;
                 }
 
-                const std::string file_type_label = (entry.type == FileType::Directory) ? "D" : "F";
-                app_.db_manager.insert_or_update_file_with_categorization(entry.file_name,
-                                                                          file_type_label,
-                                                                          dir_path,
-                                                                          resolved,
-                                                                          used_consistency,
-                                                                          suggested_name,
-                                                                          false,
-                                                                          rename_applied);
+                store_rerun_result(entry.file_name, entry.type, dir_path, resolved, used_consistency,
+                                   keep_saved_name(entry, suggested_name), false, rename_applied);
             };
         auto persist_cached_suggestion =
             [this, &resolve_entry_for_storage](const CategorizedFile& entry, const std::string& suggested_name) {
@@ -759,7 +788,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                                                           entry.rename_applied);
             };
         auto persist_analysis_results =
-            [this, &is_missing_category_label, &resolve_entry_for_storage](
+            [&is_missing_category_label, &resolve_entry_for_storage, &store_rerun_result](
                 const std::vector<CategorizedFile>& entries) {
                 for (const auto& entry : entries) {
                     std::string category = entry.category;
@@ -779,15 +808,9 @@ AnalysisRunResult AnalysisCoordinator::execute()
                         resolved = resolve_entry_for_storage(entry);
                     }
 
-                    const std::string file_type_label = (entry.type == FileType::Directory) ? "D" : "F";
-                    app_.db_manager.insert_or_update_file_with_categorization(entry.file_name,
-                                                                              file_type_label,
-                                                                              entry.file_path,
-                                                                              resolved,
-                                                                              entry.used_consistency_hints,
-                                                                              entry.suggested_name,
-                                                                              entry.rename_only,
-                                                                              entry.rename_applied);
+                    store_rerun_result(entry.file_name, entry.type, entry.file_path, resolved,
+                                       entry.used_consistency_hints, entry.suggested_name, entry.rename_only,
+                                       entry.rename_applied);
                 }
             };
         auto normalize_cached_date_category = [](CategorizedFile& entry,
@@ -1190,8 +1213,10 @@ AnalysisRunResult AnalysisCoordinator::execute()
         auto complete_content_refresh = [&](const FileEntry& entry, bool rename_only) {
             const auto key = entry_key(entry);
             if (rename_only || !content_refresh_keys.contains(key) || app_.stop_analysis.load() || update_stop()) return false;
-            if (!app_.db_manager.remove_file_categorization(
-                    Utils::path_to_utf8(Utils::utf8_to_path(entry.full_path).parent_path()), entry.file_name, entry.type)) {
+            // The old category stays saved until categorization replaces it.
+            if (!app_.db_manager.set_categorization_policy(
+                    Utils::path_to_utf8(Utils::utf8_to_path(entry.full_path).parent_path()), entry.file_name, entry.type,
+                    kContentRefreshPolicy)) {
                 throw std::runtime_error("Could not refresh the cached categorization after content analysis.");
             }
             completed_content_refresh.insert(key);
@@ -1916,6 +1941,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
 
         auto resolve_image_display_name = [&](const FileEntry& entry,
                                               ImageAnalysisInfo& info) -> std::string {
+            if (const auto name = keep_saved_name(entry, {}); !name.empty()) return name;
             if (!info.localized_suggested_name.has_value()) {
                 info.localized_suggested_name =
                     resolve_localized_suggested_name(entry_key(entry),
@@ -1928,6 +1954,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
 
         auto resolve_document_display_name = [&](const FileEntry& entry,
                                                  DocumentAnalysisInfo& info) -> std::string {
+            if (const auto name = keep_saved_name(entry, {}); !name.empty()) return name;
             if (!info.localized_suggested_name.has_value()) {
                 info.localized_suggested_name =
                     resolve_localized_suggested_name(entry_key(entry),

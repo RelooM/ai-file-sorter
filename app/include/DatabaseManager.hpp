@@ -13,6 +13,9 @@
 
 class IStorageProvider;
 
+/** @brief Policy of a category that newer content evidence is about to replace; it is kept until then. */
+inline constexpr char kContentRefreshPolicy[] = "content-refresh-v1";
+
 class DatabaseManager {
 public:
     explicit DatabaseManager(std::string config_dir);
