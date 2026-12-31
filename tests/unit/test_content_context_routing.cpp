@@ -1360,12 +1360,102 @@ struct DocumentFixture {
         return run_cached_image_workflow(settings, *database, source.path(), requests, hooks);
     }
 
+    /** @brief Save a row the way the review dialog does. */
+    void save(const std::string& suggested_name, const std::string& file = "note.txt")
+    {
+        REQUIRE(database->insert_or_update_file_with_categorization(file, "F", source.path().string(),
+            database->resolve_category("Finance", "Receipts"), false, suggested_name));
+    }
+
     std::optional<CategorizedFile> saved(const std::string& file = "note.txt")
     {
         return database->get_categorized_file(source.path().string(), file, FileType::File);
     }
+
+    /** @brief Sort into an existing folder tree where every proposed folder is still missing. */
+    void propose_new_folders(const std::filesystem::path& destination)
+    {
+        std::filesystem::create_directories(destination / "Archive");
+        settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+        settings.set_suggest_new_folders(true);
+        settings.set_destination_folder(destination.string());
+        configure = [this](AnalysisWorkflowContext& context) {
+            context.make_llm_client = [this] {
+                return std::make_unique<RoutingLLM>(requests, [](const Request& request) -> std::string {
+                    const bool read = request.context.find("Customer data retention agreement.") != std::string::npos;
+                    if (request.context.find(FolderTreeSelectionContract::kProposalMarker) != std::string::npos) {
+                        return read ? R"({"targetFolder":"Legal/Data Protection","createFolder":true})"
+                                    : R"({"targetFolder":"Finance/Receipts","createFolder":true})";
+                    }
+                    if (request.context.find(FolderTreeCatalog::kPromptMarker) != std::string::npos)
+                        return R"({"targetFolder":null,"createFolder":false})";
+                    return read ? "Legal : Data Protection" : "Finance : Receipts";
+                }, [this] { ++summaries; return summarize(); });
+            };
+        };
+    }
 };
 } // namespace
+
+TEST_CASE("A file waiting for a new folder keeps the name the user saved", "[content-routing]")
+{
+    const bool analyze = GENERATE(true, false);
+    CAPTURE(analyze);
+    DocumentFixture fixture(false);
+    TempDir destination;
+    fixture.propose_new_folders(destination.path());
+    REQUIRE(fixture.run().result.status == AnalysisRunStatus::Completed);
+    fixture.save("my_chosen_name.txt");
+    if (!analyze) fixture.settings.set_offer_rename_documents(false);
+    REQUIRE(fixture.run().result.status == AnalysisRunStatus::Completed);
+    REQUIRE(fixture.saved());
+    CHECK(fixture.saved()->category == "Finance");
+    CHECK(fixture.saved()->suggested_name == "my_chosen_name.txt");
+}
+
+TEST_CASE("Rename-only runs never erase a saved category", "[content-routing]")
+{
+    const bool folder_tree = GENERATE(false, true);
+    CAPTURE(folder_tree);
+    DocumentFixture fixture(true);
+    TempDir destination;
+    if (folder_tree) fixture.propose_new_folders(destination.path());
+    fixture.save({});
+    const auto result = fixture.run();
+    INFO(result.result.error_message);
+    REQUIRE(result.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(result.review.size() == 1);
+    REQUIRE(fixture.saved());
+    CHECK(fixture.saved()->category == "Finance");
+    CHECK(fixture.saved()->suggested_name == "privacy_policy.txt");
+}
+
+TEST_CASE("A failed categorization keeps the category it was going to replace", "[content-routing]")
+{
+    const bool unusable_answer = GENERATE(false, true);
+    CAPTURE(unusable_answer);
+    DocumentFixture fixture(false);
+    fixture.save({});
+    fixture.configure = [&](AnalysisWorkflowContext& context) {
+        context.make_llm_client = [&] {
+            return std::make_unique<RoutingLLM>(fixture.requests, [&](const Request&) -> std::string {
+                if (unusable_answer) return "Utilities : Utilities";
+                throw std::runtime_error("Network Error: offline");
+            }, [&] { ++fixture.summaries; return fixture.summarize(); });
+        };
+    };
+    fixture.run();
+    REQUIRE(fixture.summaries == 1);
+    REQUIRE(fixture.saved());
+    CHECK(fixture.saved()->category == "Finance");
+    CHECK(fixture.saved()->subcategory == "Receipts");
+
+    fixture.configure = {};
+    const auto retried = fixture.run();
+    REQUIRE(retried.result.status == AnalysisRunStatus::Completed);
+    CHECK(fixture.summaries == 1);
+    CHECK(fixture.saved()->category == "Legal");
+}
 
 TEST_CASE("Numbered folder allocation stays within exhausted ranges", "[content-routing]")
 {

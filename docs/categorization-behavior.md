@@ -89,6 +89,11 @@ Document analysis extracts up to 8,000 bytes of useful UTF-8 text by default.
 Office XML is streamed past style definitions before applying that text limit;
 raw XML scanning is separately bounded at 64 MiB. Text is kept on UTF-8 boundaries.
 
+When a file's content is analyzed again, its saved category stays in place until a
+new one is stored. If categorization fails or is stopped, the old category is kept
+and the next run tries again. Runs that suggest only names, or no names, keep the
+saved category or name.
+
 Local models count the complete chat prompt with their native tokenizer and
 reserve response tokens. Document requests can grow from the configured context
 through 4,096 and 8,192 tokens, bounded by model metadata and successful context

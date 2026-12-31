@@ -375,6 +375,12 @@ New-folder language coverage (`[folder-language]`):
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-language]"`.
 
+Saved results during reruns (`test_content_context_routing.cpp`):
+- Rename-only runs, failed categorization and runs without rename suggestions never erase a saved category or name.
+- A file waiting for a new folder keeps its saved name.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[content-routing]"`.
+
 Prompt regressions in `test_local_llm_prompt_builder.cpp`,
 `test_folder_tree_catalog.cpp`, and `test_folder_tree_llm_router.cpp` also run
 with `[folder-response],[llm-routing]`. They cover separate selection/proposal

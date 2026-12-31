@@ -1192,6 +1192,9 @@ std::optional<DatabaseManager::ResolvedCategory> CategorizationService::try_cach
         db_manager.get_categorization_policy(dir_path, item_name, file_type) != whitelist_cache_policy()) {
         return std::nullopt;
     }
+    if (db_manager.get_categorization_policy(dir_path, item_name, file_type) == kContentRefreshPolicy) {
+        return std::nullopt; // Newer content evidence is about to replace this category.
+    }
 
     const std::string sanitized_category = Utils::sanitize_path_label(cached->category);
     const std::string sanitized_subcategory = Utils::sanitize_path_label(cached->subcategory);
@@ -1789,21 +1792,25 @@ std::optional<CategorizedFile> CategorizationService::categorize_single_entry(
         }
     }
 
-    // Without a folder, a saved category stays in the review and in the cache; only its target is missing.
+    // A failure keeps a saved category in the review and in the cache; without a folder only its target is missing.
     bool kept_saved_category = false;
-    if (resolved.taxonomy_id == -1 && settings.get_sorting_mode() == SortingMode::ExistingFolderTree) {
-        const auto saved = db_manager.get_categorized_file(dir_path, entry.file_name, entry.type);
-        if (saved && !saved->category.empty()) {
+    const bool folder_tree_sorting = settings.get_sorting_mode() == SortingMode::ExistingFolderTree;
+    if (resolved.taxonomy_id == -1 &&
+        (folder_tree_sorting ||
+         db_manager.get_categorization_policy(dir_path, entry.file_name, entry.type) == kContentRefreshPolicy)) {
+        auto saved = db_manager.get_categorized_file(dir_path, entry.file_name, entry.type);
+        if (saved && !saved->category.empty() &&
+            match_whitelist_labels(saved->category, saved->subcategory, settings)) {
             resolved = {saved->taxonomy_id, saved->category, saved->subcategory};
-            resolved.folder_tree_mode = true;
-            resolved.folder_tree_allow_new_folders = settings.get_suggest_new_folders();
+            resolved.folder_tree_mode = folder_tree_sorting;
+            resolved.folder_tree_allow_new_folders = folder_tree_sorting && settings.get_suggest_new_folders();
             kept_saved_category = true;
         }
     }
 
     if (kept_saved_category) {
         if (core_logger) {
-            core_logger->warn("No target folder for '{}'; keeping its saved category.", entry.file_name);
+            core_logger->warn("No usable result for '{}'; keeping its saved category.", entry.file_name);
         }
     } else if (auto retry = handle_empty_result(entry,
                                                 dir_path,
@@ -2181,13 +2188,16 @@ void CategorizationService::update_storage_with_result(const FileEntry& entry,
                           resolved.subcategory.empty() ? "<none>" : resolved.subcategory);
     }
 
+    // Runs that suggest no names must not erase a saved one.
+    const auto saved = suggested_name.empty()
+        ? db_manager.get_categorized_file(dir_path, entry.file_name, entry.type) : std::nullopt;
     const bool stored = db_manager.insert_or_update_file_with_categorization(
         entry.file_name,
         entry.type == FileType::File ? "F" : "D",
         dir_path,
         resolved,
         used_consistency_hints,
-        suggested_name);
+        saved ? saved->suggested_name : suggested_name);
     if (stored && settings.get_effective_use_whitelist()) {
         db_manager.set_categorization_policy(dir_path, entry.file_name, entry.type, whitelist_cache_policy());
     }
