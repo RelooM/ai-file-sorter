@@ -1,13 +1,16 @@
 #include "TextEncoding.hpp"
 #include "DocumentTextAnalyzer.hpp"
+#include "ChatCompletionTransport.hpp"
 #include "ContentAnalysisUnavailable.hpp"
 #include "DocumentXmlTextExtractor.hpp"
 #include "DocumentSummaryService.hpp"
 #include "Logger.hpp"
 
 #include "ILLMClient.hpp"
+#include "LLMErrors.hpp"
 #include "Utils.hpp"
 
+#include <QImage>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringList>
@@ -25,12 +28,15 @@
 #include <array>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <fstream>
 #include <initializer_list>
+#include <memory>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <vector>
 
@@ -38,6 +44,13 @@ namespace {
 constexpr size_t kMaxProcessOutput = 200000;
 constexpr std::size_t kZipMemberReadBufferBytes = 4096;
 constexpr int kPdfiumTextChunkChars = 4096;
+constexpr int kMaxTranscribedPages = 3;
+constexpr int kTranscribedPageEdge = 2048;
+
+/** @brief True for failures that repeating the same request will not fix. */
+bool is_rejected(const std::exception& ex) {
+    return dynamic_cast<const RejectedRequestError*>(&ex) || dynamic_cast<const PromptBudgetError*>(&ex);
+}
 
 QString path_to_qstring(const std::filesystem::path& path) {
     const std::string utf8 = Utils::path_to_utf8(path);
@@ -357,6 +370,51 @@ std::string extract_pdf_text_pdfium(const std::filesystem::path& path, size_t ma
     FPDF_CloseDocument(doc);
     return result;
 }
+
+// PDFium is not thread-safe: every page is rendered and every handle closed before returning.
+std::vector<QImage> render_pdf_pages(const std::filesystem::path& path, int max_pages, int max_edge) {
+    pdfium_library();
+    const std::string pdf_path = Utils::path_to_utf8(path);
+    const std::unique_ptr<std::remove_pointer_t<FPDF_DOCUMENT>, decltype(&FPDF_CloseDocument)> doc(
+        FPDF_LoadDocument(pdf_path.c_str(), nullptr), &FPDF_CloseDocument);
+    std::vector<QImage> pages;
+    if (!doc) {
+        return pages;
+    }
+    const int page_count = std::min(FPDF_GetPageCount(doc.get()), max_pages);
+    for (int i = 0; i < page_count; ++i) {
+        const std::unique_ptr<std::remove_pointer_t<FPDF_PAGE>, decltype(&FPDF_ClosePage)> page(
+            FPDF_LoadPage(doc.get(), i), &FPDF_ClosePage);
+        if (!page) {
+            continue;
+        }
+        const float page_width = FPDF_GetPageWidthF(page.get());
+        const float page_height = FPDF_GetPageHeightF(page.get());
+        if (page_width <= 0 || page_height <= 0) {
+            continue;
+        }
+        const float scale = static_cast<float>(max_edge) / std::max(page_width, page_height);
+        const int width = std::max(1, static_cast<int>(std::lround(page_width * scale)));
+        const int height = std::max(1, static_cast<int>(std::lround(page_height * scale)));
+        QImage image(width, height, QImage::Format_RGB32);
+        if (image.isNull()) {
+            continue;
+        }
+        {
+            const std::unique_ptr<std::remove_pointer_t<FPDF_BITMAP>, decltype(&FPDFBitmap_Destroy)> bitmap(
+                FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRx, image.bits(),
+                                    static_cast<int>(image.bytesPerLine())),
+                &FPDFBitmap_Destroy);
+            if (!bitmap) {
+                continue;
+            }
+            FPDFBitmap_FillRect(bitmap.get(), 0, 0, width, height, 0xFFFFFFFF);
+            FPDF_RenderPageBitmap(bitmap.get(), page.get(), 0, 0, width, height, 0, FPDF_ANNOT);
+        }
+        pages.push_back(image.convertToFormat(QImage::Format_Grayscale8));
+    }
+    return pages;
+}
 #endif
 
 std::string extract_pdf_text(const std::filesystem::path& path, std::size_t max_bytes)
@@ -424,16 +482,32 @@ DocumentAnalysisResult DocumentTextAnalyzer::analyze(const std::filesystem::path
         if (settings_.should_stop && settings_.should_stop()) throw std::runtime_error("Document analysis cancelled.");
     };
     check_stopped();
-    const std::string raw_text = extract_text(document_path);
+    std::string raw_text = extract_text(document_path);
+    const bool transcribed = raw_text.empty() && settings_.transcribe_page && can_transcribe(document_path);
+    if (transcribed) {
+        raw_text = transcribe_scanned_pdf(document_path);
+    }
     if (raw_text.empty()) {
-        throw ContentAnalysisUnavailable("No extractable text");
+        throw ContentAnalysisUnavailable(std::string(kNoExtractableTextReason));
     }
 
     const std::string excerpt = truncate_excerpt(raw_text, settings_.max_characters);
     const auto file_name = Utils::path_to_utf8(document_path.filename());
-    const auto analysis = DocumentSummaryService::summarize(excerpt, llm,
-        [&](const std::string& text, bool merging) { return build_prompt(text, file_name, merging); },
-        settings_.max_tokens, settings_.should_stop);
+    const auto analysis = [&] {
+        try {
+            return DocumentSummaryService::summarize(excerpt, llm,
+                [&](const std::string& text, bool merging) { return build_prompt(text, file_name, merging); },
+                settings_.max_tokens, settings_.should_stop);
+        } catch (const std::exception& ex) {
+            if (!transcribed || (settings_.should_stop && settings_.should_stop())) throw;
+            if (is_rejected(ex)) {
+                throw ContentAnalysisUnavailable(std::string(kSummaryRejectedReason) + ": " + ex.what());
+            }
+            // Recorded for the same reason as a failed page request; see transcribe_scanned_pdf().
+            throw ContentAnalysisUnavailable(std::string(kNoExtractableTextReason) +
+                                             "; summarizing the scanned pages failed: " + ex.what());
+        }
+    }();
     const auto& summary = analysis.summary;
     const auto& filename = analysis.filename;
     result.summary_requests = analysis.requests;
@@ -480,6 +554,84 @@ std::optional<std::string> DocumentTextAnalyzer::extract_creation_date(const std
         return extract_docx_date(path);
     }
     return std::nullopt;
+}
+
+bool DocumentTextAnalyzer::can_transcribe(const std::filesystem::path& path) {
+#if defined(AI_FILE_SORTER_USE_PDFIUM)
+    return to_lower_copy(Utils::path_to_utf8(path.extension())) == ".pdf";
+#else
+    static_cast<void>(path);
+    return false;
+#endif
+}
+
+bool DocumentTextAnalyzer::is_scan(const std::filesystem::path& path) const {
+    return can_transcribe(path) && extract_text(path).empty();
+}
+
+std::string DocumentTextAnalyzer::scan_failure_record(const std::string& reason, const std::string& reader_id,
+                                                      const std::string& text_model_id) {
+    if (reason.starts_with(kSummaryRejectedReason)) return reason + " [text model " + text_model_id + "]";
+    return reader_id.empty() ? reason : reason + " [reader " + reader_id + "]";
+}
+
+bool DocumentTextAnalyzer::can_retry_by_transcription(const std::filesystem::path& path, const std::string& record,
+                                                      const std::string& reader_id,
+                                                      const std::string& text_model_id) {
+    if (reader_id.empty() || !can_transcribe(path)) return false;
+    if (record.starts_with(kNoExtractableTextReason)) return true;
+    if (record.starts_with(kSummaryRejectedReason)) {
+        return !record.ends_with(" [text model " + text_model_id + "]");
+    }
+    return (record.starts_with(kNoReadableTextReason) || record.starts_with(kPagesRejectedReason)) &&
+           !record.ends_with(scan_failure_record({}, reader_id));
+}
+
+std::string DocumentTextAnalyzer::transcribe_scanned_pdf(const std::filesystem::path& path) const {
+    std::string text;
+#if defined(AI_FILE_SORTER_USE_PDFIUM)
+    const auto pages = render_pdf_pages(path, kMaxTranscribedPages, kTranscribedPageEdge);
+    if (pages.empty()) {
+        throw ContentAnalysisUnavailable("Scanned pages could not be rendered");
+    }
+    const int total = static_cast<int>(pages.size());
+    for (int i = 0; i < total && text.size() < settings_.max_characters; ++i) {
+        std::string page_text;
+        try {
+            page_text = collapse_whitespace(settings_.transcribe_page(pages[i], i + 1, total));
+        } catch (const ChatCompletionCancelled&) {
+            throw;
+        } catch (const std::exception& ex) {
+            if (text.empty() && is_rejected(ex)) {
+                throw ContentAnalysisUnavailable(std::string(kPagesRejectedReason) + ": " + ex.what());
+            }
+            if (text.empty()) {
+                // Recorded as unavailable even though the server may recover: an unrecorded failure saves
+                // the original name, which later reads as already renamed. This prefix allows the retry.
+                throw ContentAnalysisUnavailable(std::string(kNoExtractableTextReason) +
+                                                 "; reading the scanned pages failed: " + ex.what());
+            }
+            if (auto logger = Logger::get_logger("core_logger")) {
+                logger->warn("Reading scanned page {} of '{}' failed; using the earlier pages: {}",
+                             i + 1, Utils::path_to_utf8(path.filename()), ex.what());
+            }
+            break;
+        }
+        if (page_text.empty()) {
+            continue;
+        }
+        if (!text.empty()) {
+            text += ' ';
+        }
+        text += page_text;
+    }
+    if (text.empty()) {
+        throw ContentAnalysisUnavailable(std::string(kNoReadableTextReason));
+    }
+#else
+    static_cast<void>(path);
+#endif
+    return text;
 }
 
 std::string DocumentTextAnalyzer::extract_text(const std::filesystem::path& path) const {

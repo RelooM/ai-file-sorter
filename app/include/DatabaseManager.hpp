@@ -13,6 +13,8 @@
 
 class IStorageProvider;
 
+/** @brief Policy of a category only guessed from the name of an unread scan; any later save clears it. */
+inline constexpr char kUnreadScanPolicy[] = "unread-scan-v1";
 /** @brief Policy of a category that newer content evidence is about to replace; it is kept until then. */
 inline constexpr char kContentRefreshPolicy[] = "content-refresh-v1";
 

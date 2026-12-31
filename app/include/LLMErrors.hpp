@@ -30,6 +30,12 @@ public:
     explicit ResponseConstraintError(const std::string& message) : std::runtime_error(message) {}
 };
 
+/** @brief The server refused a request, or gave no answer to it, in a way that repeating it unchanged will not fix. */
+class RejectedRequestError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 class BackoffError : public std::runtime_error {
 public:
     BackoffError(const std::string& message, int retry_seconds)
