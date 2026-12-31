@@ -579,6 +579,61 @@ This cannot be undone.</source>
             <translation>API lykill (valfrjálst)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Lágt</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Miðlungs</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Hátt</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Sent sem reasoning_effort. Slökkt slekkur á hugsun. Með Lágt, Miðlungs eða Hátt skaltu stilla hugsunarkvóta svo pláss verði eftir fyrir svarið. Hafðu stillt á Sjálfgefið ef þjónninn styður þetta ekki.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Hugsunarstig</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>Slökkt</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>Fyrir líkön sem hugsa áður en þau svara. Takmarkar hugsunina og tekur frá sérstakt pláss fyrir svarið. Hafðu slökkt ef þjónninn styður ekki reasoning_budget_tokens.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>Hugsunarkvóti (tókar)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>Sjálfgefið</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>Hversu lengi á að bíða eftir hverju svari. Hækkaðu gildið þegar notaður er stór hugsunarkvóti.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>Tímamörk beiðni (sekúndur)</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
             <source>Enter a base URL (e.g. http://localhost:1234/v1) or a full /chat/completions endpoint.</source>
             <translation>Sláðu inn grunnslóð (t.d. http://localhost:1234/v1) eða fullan /chat/completions endapunkt.</translation>

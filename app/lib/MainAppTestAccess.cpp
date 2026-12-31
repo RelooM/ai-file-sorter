@@ -385,4 +385,9 @@ void MainAppTestAccess::simulate_support_prompt(Settings& settings,
     settings.save();
 }
 
+std::unique_ptr<ILLMClient> MainAppTestAccess::make_llm_client(MainApp& app)
+{
+    return app.make_llm_client();
+}
+
 #endif

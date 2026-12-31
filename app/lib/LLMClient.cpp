@@ -31,6 +31,21 @@ LLMClient::LLMClient(std::string api_key, std::string model, std::string base_ur
     : transport_(std::move(api_key), std::move(base_url)), model(std::move(model))
 {}
 
+LLMClient::LLMClient(const CustomApiEndpoint& endpoint)
+    : transport_(endpoint.api_key, endpoint.base_url, endpoint.request_timeout_seconds),
+      model(endpoint.model),
+      thinking_budget_tokens(endpoint.thinking_level == "none" ? 0 : endpoint.thinking_budget_tokens),
+      reasoning_effort(endpoint.thinking_level),
+      request_timeout_seconds(endpoint.request_timeout_seconds)
+{}
+
+std::optional<std::chrono::milliseconds> LLMClient::configured_request_timeout() const
+{
+    if (request_timeout_seconds <= 0) {
+        return std::nullopt;
+    }
+    return std::chrono::seconds(request_timeout_seconds);
+}
 
 LLMClient::~LLMClient() = default;
 
@@ -98,8 +113,15 @@ std::string LLMClient::make_payload(const std::string& file_name,
             << "    \"messages\": [\n"
             << "        {\"role\": \"system\", \"content\": \"" << escaped_system << "\"},\n"
             << "        {\"role\": \"user\", \"content\": \"" << escaped_prompt << "\"}\n"
-            << "    ]\n"
-            << "}";
+            << "    ]";
+    // No max_tokens here: categorization output stays uncapped.
+    if (!reasoning_effort.empty()) {
+        payload << ",\n    \"reasoning_effort\": \"" << escape_json(reasoning_effort) << "\"";
+    }
+    if (thinking_budget_tokens > 0) {
+        payload << ",\n    \"reasoning_budget_tokens\": " << std::to_string(thinking_budget_tokens);
+    }
+    payload << "\n}";
 
     return payload.str();
 }
@@ -117,7 +139,14 @@ std::string LLMClient::make_completion_payload(
     payload << "{\"role\": \"user\", \"content\": \""
             << escape_json(user_prompt) << "\"}]";
     if (max_tokens > 0) {
-        payload << ",\"max_tokens\": " << max_tokens;
+        payload << ",\"max_tokens\": "
+                << std::to_string(ChatCompletionTransport::output_token_limit(max_tokens, thinking_budget_tokens));
+    }
+    if (!reasoning_effort.empty()) {
+        payload << ",\"reasoning_effort\": \"" << escape_json(reasoning_effort) << "\"";
+    }
+    if (thinking_budget_tokens > 0) {
+        payload << ",\"reasoning_budget_tokens\": " << std::to_string(thinking_budget_tokens);
     }
     payload << "}";
     return payload.str();

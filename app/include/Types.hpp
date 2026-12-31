@@ -94,6 +94,11 @@ inline bool is_visual_custom_llm(const CustomLLM& entry) {
     return is_valid_custom_llm(entry) && !entry.mmproj_path.empty();
 }
 
+/** @brief Largest thinking budget accepted for a custom API connection. */
+inline constexpr int kMaxThinkingBudgetTokens = 131072;
+/** @brief Longest per-request timeout accepted for a custom API connection. */
+inline constexpr int kMaxApiRequestTimeoutSeconds = 3600;
+
 /**
  * @brief Defines a custom OpenAI-compatible API endpoint.
  */
@@ -106,6 +111,12 @@ struct CustomApiEndpoint {
     std::string model;
     /** @brief Allow this connection to be selected for image-content analysis. */
     bool image_analysis_enabled{false};
+    /** @brief Tokens a thinking model may spend reasoning per request; 0 leaves requests unchanged. */
+    int thinking_budget_tokens{0};
+    /** @brief Seconds to wait for each reply; 0 uses the environment or built-in default. */
+    int request_timeout_seconds{0};
+    /** @brief Sent as reasoning_effort: "none", "low", "medium" or "high"; empty sends nothing. */
+    std::string thinking_level;
 };
 
 /**

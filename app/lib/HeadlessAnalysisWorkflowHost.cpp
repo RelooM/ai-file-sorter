@@ -434,7 +434,7 @@ std::unique_ptr<ILLMClient> HeadlessAnalysisWorkflowHost::make_llm_client()
         if (endpoint.id.empty() || endpoint.base_url.empty() || endpoint.model.empty()) {
             throw std::runtime_error("Selected custom API endpoint is missing or invalid. Please re-select it.");
         }
-        return std::make_unique<LLMClient>(endpoint.api_key, endpoint.model, endpoint.base_url);
+        return std::make_unique<LLMClient>(endpoint);
     }
 
     if (choice == LLMChoice::Custom) {

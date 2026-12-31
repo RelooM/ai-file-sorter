@@ -3,6 +3,7 @@
 #include "LLMResponseConstraint.hpp"
 #include <string>
 #include <string_view>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 
@@ -73,5 +74,10 @@ public:
     {
         return complete_prompt(prompt, max_tokens);
     }
+    /**
+     * @brief Per-request time limit the user configured for this client's connection.
+     * @return The limit, or no value to keep the caller's own limit.
+     */
+    virtual std::optional<std::chrono::milliseconds> configured_request_timeout() const { return std::nullopt; }
     virtual void set_prompt_logging_enabled(bool enabled) = 0;
 };
