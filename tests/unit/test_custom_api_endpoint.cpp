@@ -16,6 +16,7 @@
 #include <QApplication>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QComboBox>
 #include <QSpinBox>
 #include <QTimer>
 
@@ -305,4 +306,118 @@ TEST_CASE("Custom API requests change only when a thinking budget is set", "[thi
     CHECK(categorize.value("model").toString() == QStringLiteral("test-model"));
     CHECK_FALSE(categorize.contains("max_tokens"));
     CHECK(categorize.value("reasoning_budget_tokens").toInt() == 2048);
+}
+
+TEST_CASE("Custom API thinking level persists and can be reset to Default", "[thinking-level]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+
+    Settings settings;
+    settings.load();
+    CustomApiEndpoint endpoint;
+    endpoint.name = "Thinking server";
+    endpoint.base_url = "http://localhost:1234/v1";
+    endpoint.model = "thinking-model";
+    const std::string level = GENERATE("none", "low", "medium", "high");
+    endpoint.thinking_level = level;
+    endpoint.id = settings.upsert_custom_api_endpoint(endpoint);
+    REQUIRE(settings.save());
+
+    Settings reloaded;
+    reloaded.load();
+    auto loaded = reloaded.find_custom_api_endpoint(endpoint.id);
+    CHECK(loaded.thinking_level == level);
+
+    loaded.thinking_level.clear();
+    reloaded.upsert_custom_api_endpoint(loaded);
+    REQUIRE(reloaded.save());
+
+    Settings cleared;
+    cleared.load();
+    const auto result = cleared.find_custom_api_endpoint(endpoint.id);
+    REQUIRE(result.id == endpoint.id);
+    CHECK(result.thinking_level.empty());
+}
+
+TEST_CASE("Unknown stored thinking levels load as Default", "[thinking-level]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    Settings settings;
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path) << "[CustomApis]\nCustomApiIds=legacy,unknown\n"
+        "[CustomApi_legacy]\nName=Legacy\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\n"
+        "[CustomApi_unknown]\nName=Unknown\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\n"
+        "ThinkingLevel=maximum\n";
+    settings.load();
+
+    for (const std::string id : {"legacy", "unknown"}) {
+        INFO(id);
+        const auto endpoint = settings.find_custom_api_endpoint(id);
+        REQUIRE(endpoint.id == id);
+        CHECK(endpoint.thinking_level.empty());
+    }
+}
+
+TEST_CASE("Custom API dialog keeps the thinking level and greys out the budget when Off", "[thinking-level]")
+{
+    QtAppContext qt;
+    const CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model",
+                                     false, 2048, 300, "none"};
+    CustomApiDialog editor(nullptr, endpoint);
+    auto* level = editor.findChild<QComboBox*>(QStringLiteral("apiThinkingLevel"));
+    auto* budget = editor.findChild<QSpinBox*>(QStringLiteral("apiThinkingBudget"));
+    REQUIRE(level);
+    REQUIRE(budget);
+    REQUIRE(level->count() == 5);
+    CHECK(level->currentText() == QStringLiteral("Off"));
+    CHECK_FALSE(budget->isEnabled());
+    CHECK(budget->value() == 2048);
+    CHECK(editor.result().thinking_level == "none");
+    CHECK(editor.result().thinking_budget_tokens == 2048);
+
+    const std::vector<std::pair<QString, std::string>> choices{
+        {QStringLiteral("Default"), ""}, {QStringLiteral("Off"), "none"},
+        {QStringLiteral("Low"), "low"}, {QStringLiteral("Medium"), "medium"},
+        {QStringLiteral("High"), "high"}};
+    for (int i = 0; i < level->count(); ++i) {
+        level->setCurrentIndex(i);
+        INFO(choices[i].second);
+        CHECK(level->currentText() == choices[i].first);
+        CHECK(editor.result().thinking_level == choices[i].second);
+        CHECK(budget->isEnabled() == (choices[i].second != "none"));
+        CHECK(budget->value() == 2048);
+    }
+
+    CustomApiDialog fresh;
+    CHECK(fresh.result().thinking_level.empty());
+    CHECK(fresh.findChild<QSpinBox*>(QStringLiteral("apiThinkingBudget"))->isEnabled());
+}
+
+TEST_CASE("Custom API text requests carry the thinking level", "[thinking-level]")
+{
+    CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "test-model"};
+    endpoint.thinking_budget_tokens = 2048;
+    const std::string level = GENERATE("", "none", "low", "medium", "high");
+    INFO(level);
+    endpoint.thinking_level = level;
+    LLMClient client(endpoint);
+    const bool off = level == "none";
+    const auto parse = [](const std::string& payload) {
+        return QJsonDocument::fromJson(QByteArray::fromStdString(payload)).object();
+    };
+    const auto capped = parse(APICompletionTestAccess::payload(client, "task"));
+    const auto uncapped = parse(APICompletionTestAccess::uncapped_payload(client, "task"));
+    const auto categorize = parse(APICompletionTestAccess::categorization_payload(client));
+    CHECK(capped.value("max_tokens").toInt() == (off ? 91 : 2731));
+    CHECK_FALSE(uncapped.contains("max_tokens"));
+    CHECK_FALSE(categorize.contains("max_tokens"));
+    for (const auto& request : {capped, uncapped, categorize}) {
+        CHECK(request.value("model").toString() == QStringLiteral("test-model"));
+        CHECK(request.contains("reasoning_effort") == !level.empty());
+        CHECK(request.value("reasoning_effort").toString() == QString::fromStdString(level));
+        CHECK(request.contains("reasoning_budget_tokens") == !off);
+    }
 }

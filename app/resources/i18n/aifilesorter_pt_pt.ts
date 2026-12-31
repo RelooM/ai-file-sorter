@@ -579,6 +579,31 @@ Isto não pode ser desfeito.</translation>
             <translation>Chave API (opcional)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Baixo</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Médio</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Alto</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Enviado como reasoning_effort. Desativado desliga o raciocínio. Com Baixo, Médio ou Alto, defina um orçamento de raciocínio para sobrar espaço para a resposta. Deixe em Predefinição se o servidor não o suportar.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Nível de raciocínio</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
             <source>Off</source>
             <translation>Desativado</translation>

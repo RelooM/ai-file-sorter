@@ -672,6 +672,10 @@ void Settings::load_custom_api_settings()
             parse_int_or(config.getValue(section, "ThinkingBudgetTokens", "0"), 0), 0, kMaxThinkingBudgetTokens);
         entry.request_timeout_seconds = std::clamp(
             parse_int_or(config.getValue(section, "RequestTimeoutSeconds", "0"), 0), 0, kMaxApiRequestTimeoutSeconds);
+        const auto level = config.getValue(section, "ThinkingLevel", "");
+        if (level == "none" || level == "low" || level == "medium" || level == "high") {
+            entry.thinking_level = level;
+        }
         entry.name = trim_copy(entry.name);
         entry.description = trim_copy(entry.description);
         entry.base_url = trim_copy(entry.base_url);
@@ -836,6 +840,7 @@ void Settings::save_custom_api_endpoints()
         // Written even when 0: IniConfig cannot delete keys, so skipping would keep the old value.
         config.setValue(section, "ThinkingBudgetTokens", std::to_string(entry.thinking_budget_tokens));
         config.setValue(section, "RequestTimeoutSeconds", std::to_string(entry.request_timeout_seconds));
+        config.setValue(section, "ThinkingLevel", entry.thinking_level);
     }
     config.setValue(api_section, "CustomApiIds", join_list(ids));
 }

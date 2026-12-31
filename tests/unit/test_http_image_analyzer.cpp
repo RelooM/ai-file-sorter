@@ -216,6 +216,30 @@ TEST_CASE("HTTP vision applies the connection's thinking budget to both requests
     }
 }
 
+TEST_CASE("HTTP vision applies the connection's thinking level to both requests", "[http-vision][thinking-level]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    const std::string level = GENERATE("", "none", "low", "medium", "high");
+    INFO(level);
+    endpoint.thinking_budget_tokens = 2048;
+    endpoint.thinking_level = level;
+    HttpImageAnalyzer analyzer(endpoint);
+    const auto path = write_image(temp);
+    server.run([&] { return analyzer.analyze(path); });
+    REQUIRE(server.requests.size() == 2);
+    const bool off = level == "none";
+    CHECK(server.requests[0].json.value("max_tokens").toInt() == (off ? 512 : 2731));
+    CHECK(server.requests[1].json.value("max_tokens").toInt() == (off ? 128 : 2731));
+    for (const auto& request : server.requests) {
+        CHECK(request.json.contains("reasoning_effort") == !level.empty());
+        CHECK(request.json.value("reasoning_effort").toString() == QString::fromStdString(level));
+        CHECK(request.json.contains("reasoning_budget_tokens") == !off);
+    }
+}
+
 TEST_CASE("API categorization sends the thinking budget without capping output", "[chat-transport][thinking-budget]")
 {
     QtAppContext qt;

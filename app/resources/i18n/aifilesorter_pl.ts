@@ -579,6 +579,31 @@ Nie można tego cofnąć.</translation>
             <translation>Klucz API (opcjonalnie)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Niski</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Średni</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Wysoki</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Wysyłane jako reasoning_effort. Wyłączone wyłącza rozumowanie. Przy poziomie Niski, Średni lub Wysoki ustaw budżet rozumowania, aby zostało miejsce na odpowiedź. Pozostaw Domyślnie, jeśli serwer tego nie obsługuje.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Poziom rozumowania</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
             <source>Off</source>
             <translation>Wyłączone</translation>

@@ -579,6 +579,31 @@ Dette kan ikke fortrydes.</translation>
             <translation>API-nøgle (valgfrit)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Lav</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Middel</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Høj</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Sendes som reasoning_effort. Fra slår tænkning fra. Ved Lav, Middel eller Høj bør du angive et tænkebudget, så der bliver plads til svaret. Lad den stå på Standard, hvis serveren ikke understøtter det.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Tænkeniveau</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
             <source>Off</source>
             <translation>Fra</translation>

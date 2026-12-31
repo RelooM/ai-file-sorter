@@ -45,6 +45,7 @@ private:
     std::string last_prompt;
     std::string model;
     int thinking_budget_tokens{0};
+    std::string reasoning_effort;
     int request_timeout_seconds{0};
 };
 

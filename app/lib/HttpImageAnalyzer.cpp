@@ -47,11 +47,14 @@ std::string image_data_url(const std::filesystem::path& path)
 std::string request_payload(const CustomApiEndpoint& endpoint, const QJsonValue& content, int max_tokens)
 {
     const QJsonObject message{{"role", "user"}, {"content", content}};
-    const int budget = endpoint.thinking_budget_tokens;
+    const int budget = endpoint.thinking_level == "none" ? 0 : endpoint.thinking_budget_tokens;
     QJsonObject request{{"model", QString::fromStdString(endpoint.model)},
                         {"messages", QJsonArray{message}},
                         {"stream", false},
                         {"max_tokens", ChatCompletionTransport::output_token_limit(max_tokens, budget)}};
+    if (!endpoint.thinking_level.empty()) {
+        request.insert("reasoning_effort", QString::fromStdString(endpoint.thinking_level));
+    }
     if (budget > 0) {
         request.insert("reasoning_budget_tokens", budget);
     }

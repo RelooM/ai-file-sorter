@@ -579,6 +579,31 @@ Tätä ei voi perua.</translation>
             <translation>API-avain (valinnainen)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Matala</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Keskitaso</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Korkea</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Lähetetään asetuksena reasoning_effort. Pois poistaa ajattelun käytöstä. Kun taso on Matala, Keskitaso tai Korkea, aseta ajattelubudjetti, jotta vastaukselle jää tilaa. Jätä arvoon Oletus, jos palvelin ei tue asetusta.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Ajattelun taso</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
             <source>Off</source>
             <translation>Pois</translation>

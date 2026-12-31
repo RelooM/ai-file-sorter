@@ -579,6 +579,31 @@ This cannot be undone.</source>
             <translation>API键（可选）</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>低</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>中</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>高</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>以 reasoning_effort 发送。选择“关闭”将关闭思考。选择低、中或高时，请设置思考预算，为答案留出空间。如果服务器不支持，请保持“默认”。</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>思考级别</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
             <source>Off</source>
             <translation>关闭</translation>

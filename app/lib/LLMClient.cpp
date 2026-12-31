@@ -34,7 +34,8 @@ LLMClient::LLMClient(std::string api_key, std::string model, std::string base_ur
 LLMClient::LLMClient(const CustomApiEndpoint& endpoint)
     : transport_(endpoint.api_key, endpoint.base_url, endpoint.request_timeout_seconds),
       model(endpoint.model),
-      thinking_budget_tokens(endpoint.thinking_budget_tokens),
+      thinking_budget_tokens(endpoint.thinking_level == "none" ? 0 : endpoint.thinking_budget_tokens),
+      reasoning_effort(endpoint.thinking_level),
       request_timeout_seconds(endpoint.request_timeout_seconds)
 {}
 
@@ -114,6 +115,9 @@ std::string LLMClient::make_payload(const std::string& file_name,
             << "        {\"role\": \"user\", \"content\": \"" << escaped_prompt << "\"}\n"
             << "    ]";
     // No max_tokens here: categorization output stays uncapped.
+    if (!reasoning_effort.empty()) {
+        payload << ",\n    \"reasoning_effort\": \"" << escape_json(reasoning_effort) << "\"";
+    }
     if (thinking_budget_tokens > 0) {
         payload << ",\n    \"reasoning_budget_tokens\": " << std::to_string(thinking_budget_tokens);
     }
@@ -137,6 +141,9 @@ std::string LLMClient::make_completion_payload(
     if (max_tokens > 0) {
         payload << ",\"max_tokens\": "
                 << std::to_string(ChatCompletionTransport::output_token_limit(max_tokens, thinking_budget_tokens));
+    }
+    if (!reasoning_effort.empty()) {
+        payload << ",\"reasoning_effort\": \"" << escape_json(reasoning_effort) << "\"";
     }
     if (thinking_budget_tokens > 0) {
         payload << ",\"reasoning_budget_tokens\": " << std::to_string(thinking_budget_tokens);

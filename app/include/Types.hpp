@@ -115,6 +115,8 @@ struct CustomApiEndpoint {
     int thinking_budget_tokens{0};
     /** @brief Seconds to wait for each reply; 0 uses the environment or built-in default. */
     int request_timeout_seconds{0};
+    /** @brief Sent as reasoning_effort: "none", "low", "medium" or "high"; empty sends nothing. */
+    std::string thinking_level;
 };
 
 /**

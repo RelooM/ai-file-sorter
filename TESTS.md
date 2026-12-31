@@ -3502,6 +3502,16 @@ and temporary configuration; no live provider is needed.
 | Only a saved connection with a request timeout reports one | A client reports the connection's limit, and none when it is 0 or the client was not built from a saved connection. |
 | Folder structure translation waits as long as the connection allows | A configured limit replaces the 45-second default for folder-name translation requests. |
 
+Thinking level (same setup; filter `"[thinking-level]"`):
+
+| Test case | Coverage and expected outcome |
+| --- | --- |
+| Custom API thinking level persists and can be reset to Default | Round-trip each level, then reset to Default, save and reload. |
+| Unknown stored thinking levels load as Default | A missing or unrecognized `ThinkingLevel` loads as Default. |
+| Custom API dialog keeps the thinking level and greys out the budget when Off | Load and return each level; Off disables the budget spin box and keeps its value. |
+| Custom API text requests carry the thinking level | Default sends no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
+| HTTP vision applies the connection's thinking level to both requests | The same rules for both image-analysis requests. |
+
 ### `tests/unit/test_custom_api_endpoint.cpp`
 
 #### Test case: Custom API endpoints persist across Settings load/save

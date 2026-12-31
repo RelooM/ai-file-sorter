@@ -7,6 +7,7 @@
 #include <QDialog>
 
 class QCheckBox;
+class QComboBox;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
@@ -66,6 +67,7 @@ private:
     QLineEdit* model_edit{nullptr};
     QLineEdit* api_key_edit{nullptr};
     QCheckBox* show_api_key_checkbox{nullptr};
+    QComboBox* thinking_level_combo{nullptr};
     QSpinBox* thinking_budget_spin{nullptr};
     QSpinBox* request_timeout_spin{nullptr};
     QCheckBox* image_analysis_checkbox{nullptr};

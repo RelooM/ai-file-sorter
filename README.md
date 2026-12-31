@@ -1464,8 +1464,9 @@ Prefer an OpenAI-compatible endpoint such as **LM Studio**, **Ollama**, or your 
 
 Local and private-network API servers do not require public internet access. AI File Sorter connects directly to the configured custom endpoint and reports any connection errors from that request.
 
-For thinking models, the connection dialog has two optional settings:
+For thinking models, the connection dialog has three optional settings:
 
+- **Thinking level** - sent as `reasoning_effort` (`none`, `low`, `medium` or `high`) with each request. **Default** sends nothing; keep it if the server does not support `reasoning_effort`. **Off** turns thinking off and ignores the thinking budget. With **Low**, **Medium** or **High**, set a thinking budget so thinking leaves room for the answer.
 - **Thinking budget (tokens)** - sends `reasoning_budget_tokens` with each request and raises any `max_tokens` limit so the answer keeps its own room. **Off** (0) leaves requests unchanged; keep it off if the server does not support `reasoning_budget_tokens`.
 - **Request timeout (seconds)** - how long to wait for each reply. Increase it when using a large thinking budget. **Default** (0) uses `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT`, or 60 seconds. Folder-name translation waits 45 seconds unless the connection sets a **Request timeout**; the environment variable does not lengthen it.
 

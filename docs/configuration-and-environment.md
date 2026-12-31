@@ -61,8 +61,11 @@ connection sets a **Request timeout** (`AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` does
 not lengthen it).
 
 Each connection is stored in its own `[CustomApi_<id>]` section of
-`config.ini`, with these two keys (`0` turns either one off):
+`config.ini`, with these keys (`0` turns either number off):
 
+- `ThinkingLevel` - sent as `reasoning_effort`: `none`, `low`, `medium` or
+  `high`. Empty (the default) or any other value sends nothing. With `none`,
+  the thinking budget is not sent and `max_tokens` limits are not raised.
 - `RequestTimeoutSeconds` - the per-reply limit described above.
 - `ThinkingBudgetTokens` (0-131072) - sent as `reasoning_budget_tokens`; any
   `max_tokens` limit is raised to leave separate room for the answer.
