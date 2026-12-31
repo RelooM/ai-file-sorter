@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Use thinking models with custom API connections: set a **Thinking budget** and a **Request timeout** per connection, so answers are no longer crowded out by thinking or cut off while the model is still working. Both are off by default.
+
 ## [2.1.2] - 2026-12-07
 
 - Find and manage all plugins from **Plugins → Manage plugins**, with separate tabs for folder structure and storage plugins.

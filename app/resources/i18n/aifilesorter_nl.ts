@@ -579,6 +579,36 @@ Dit kan niet ongedaan worden gemaakt.</translation>
             <translation>API-sleutel (optioneel)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>Uit</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>Voor modellen die nadenken voor ze antwoorden. Beperkt het nadenken en reserveert aparte ruimte voor het antwoord. Laat uit als de server reasoning_budget_tokens niet ondersteunt.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>Denkbudget (tokens)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>Standaard</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>Hoe lang op elk antwoord wordt gewacht. Verhoog dit bij een groot denkbudget.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>Time-out voor aanvragen (seconden)</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
             <source>Enter a base URL (e.g. http://localhost:1234/v1) or a full /chat/completions endpoint.</source>
             <translation>Voer een basis-URL in (bijv. http://localhost:1234/v1) of een volledig /chat/completions-eindpunt.</translation>

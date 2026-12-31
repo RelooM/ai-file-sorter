@@ -579,6 +579,36 @@ This cannot be undone.</source>
             <translation>API-ключ (необязательно)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>Выключено</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>Для рассуждающих моделей. Ограничивает рассуждения и резервирует отдельное место для ответа. Оставьте выключенным, если сервер не поддерживает reasoning_budget_tokens.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>Бюджет рассуждений (токены)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>Сколько ждать каждого ответа. Увеличьте при большом бюджете рассуждений.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>Тайм-аут запроса (секунды)</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
             <source>Enter a base URL (e.g. http://localhost:1234/v1) or a full /chat/completions endpoint.</source>
             <translation>Введите базовый URL (e.g. http://localhost:1234/v1) или полный /chat/completions endpoint.</translation>

@@ -579,6 +579,36 @@ This cannot be undone.</source>
             <translation>API键（可选）</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>关闭</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>适用于思考型模型。限制思考量，并为答案单独预留空间。如果服务器不支持 reasoning_budget_tokens，请保持关闭。</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>思考预算（令牌）</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>默认</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>等待每次回复的时长。使用较大的思考预算时请调高此值。</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>请求超时（秒）</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
             <source>Enter a base URL (e.g. http://localhost:1234/v1) or a full /chat/completions endpoint.</source>
             <translation>输入基本 URL（例如 http://localhost:1234/v1) 或完整的 /chat/completions 端点。</translation>

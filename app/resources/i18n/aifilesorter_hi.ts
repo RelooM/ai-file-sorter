@@ -579,6 +579,36 @@ This cannot be undone.</source>
             <translation>API कुंजी (वैकल्पिक)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>बंद</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>सोचने वाले मॉडलों के लिए। सोचने की सीमा तय करता है और उत्तर के लिए अलग जगह आरक्षित रखता है। यदि सर्वर reasoning_budget_tokens का समर्थन नहीं करता, तो इसे बंद रखें।</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>सोचने का बजट (टोकन)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>डिफ़ॉल्ट</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>हर उत्तर के लिए कितनी देर प्रतीक्षा करनी है। सोचने का बड़ा बजट उपयोग करते समय इसे बढ़ाएँ।</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>अनुरोध की समय-सीमा (सेकंड)</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
             <source>Enter a base URL (e.g. http://localhost:1234/v1) or a full /chat/completions endpoint.</source>
             <translation>एक बेस URL दर्ज करें (उदा. http://localhost:1234/v1) या पूरा /chat/completions एंडपॉइंट.</translation>

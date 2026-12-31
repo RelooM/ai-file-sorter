@@ -19,6 +19,7 @@
 #include <vector>
 
 class FolderStructurePluginManager;
+class ILLMClient;
 class MainApp;
 class Settings;
 class QAction;
@@ -383,6 +384,12 @@ public:
      * @param app MainApp instance.
      */
     static void trigger_retranslate(MainApp& app);
+    /**
+     * @brief Build the LLM client the app would use for the current settings.
+     * @param app MainApp instance.
+     * @return Client created by the app's own factory.
+     */
+    static std::unique_ptr<ILLMClient> make_llm_client(MainApp& app);
     /**
      * @brief Re-evaluate category-language visibility for the current LLM choice.
      * @param app MainApp instance.

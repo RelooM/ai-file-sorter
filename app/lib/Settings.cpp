@@ -668,6 +668,10 @@ void Settings::load_custom_api_settings()
         entry.api_key = config.getValue(section, "ApiKey", "");
         entry.model = config.getValue(section, "Model", "");
         entry.image_analysis_enabled = config.getValue(section, "ImageAnalysisEnabled", "false") == "true";
+        entry.thinking_budget_tokens = std::clamp(
+            parse_int_or(config.getValue(section, "ThinkingBudgetTokens", "0"), 0), 0, kMaxThinkingBudgetTokens);
+        entry.request_timeout_seconds = std::clamp(
+            parse_int_or(config.getValue(section, "RequestTimeoutSeconds", "0"), 0), 0, kMaxApiRequestTimeoutSeconds);
         entry.name = trim_copy(entry.name);
         entry.description = trim_copy(entry.description);
         entry.base_url = trim_copy(entry.base_url);
@@ -829,6 +833,9 @@ void Settings::save_custom_api_endpoints()
         config.setValue(section, "ApiKey", entry.api_key);
         config.setValue(section, "Model", entry.model);
         config.setValue(section, "ImageAnalysisEnabled", to_bool_string(entry.image_analysis_enabled));
+        // Written even when 0: IniConfig cannot delete keys, so skipping would keep the old value.
+        config.setValue(section, "ThinkingBudgetTokens", std::to_string(entry.thinking_budget_tokens));
+        config.setValue(section, "RequestTimeoutSeconds", std::to_string(entry.request_timeout_seconds));
     }
     config.setValue(api_section, "CustomApiIds", join_list(ids));
 }

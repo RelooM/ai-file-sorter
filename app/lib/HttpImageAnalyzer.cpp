@@ -47,9 +47,14 @@ std::string image_data_url(const std::filesystem::path& path)
 std::string request_payload(const CustomApiEndpoint& endpoint, const QJsonValue& content, int max_tokens)
 {
     const QJsonObject message{{"role", "user"}, {"content", content}};
-    const QJsonObject request{{"model", QString::fromStdString(endpoint.model)},
-                              {"messages", QJsonArray{message}},
-                              {"stream", false}, {"max_tokens", max_tokens}};
+    const int budget = endpoint.thinking_budget_tokens;
+    QJsonObject request{{"model", QString::fromStdString(endpoint.model)},
+                        {"messages", QJsonArray{message}},
+                        {"stream", false},
+                        {"max_tokens", ChatCompletionTransport::output_token_limit(max_tokens, budget)}};
+    if (budget > 0) {
+        request.insert("reasoning_budget_tokens", budget);
+    }
     return QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString();
 }
 
@@ -66,7 +71,7 @@ QString filename_prompt(const std::string& description, size_t max_words)
 
 HttpImageAnalyzer::HttpImageAnalyzer(CustomApiEndpoint endpoint, ImageAnalyzerSettings settings)
     : endpoint_(std::move(endpoint)), settings_(std::move(settings)),
-      transport_(endpoint_.api_key, endpoint_.base_url)
+      transport_(endpoint_.api_key, endpoint_.base_url, endpoint_.request_timeout_seconds)
 {
     if (!is_valid_custom_api_endpoint(endpoint_) || !endpoint_.image_analysis_enabled) {
         throw std::runtime_error("Image analysis requires an enabled vision-capable API connection.");

@@ -4,6 +4,7 @@
 #include "Settings.hpp"
 #include "TestHelpers.hpp"
 #include "LLMClient.hpp"
+#include "ChatCompletionTransport.hpp"
 #include "GeminiClient.hpp"
 #include "CustomApiDialog.hpp"
 #include "VisualModelCatalog.hpp"
@@ -15,6 +16,7 @@
 #include <QApplication>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTimer>
 
 struct APICompletionTestAccess {
@@ -23,6 +25,12 @@ struct APICompletionTestAccess {
     }
     static std::string payload(GeminiClient& client, const std::string& prompt) {
         return client.make_completion_payload(prompt, 91);
+    }
+    static std::string uncapped_payload(LLMClient& client, const std::string& prompt) {
+        return client.make_completion_payload(prompt, 0);
+    }
+    static std::string categorization_payload(LLMClient& client) {
+        return client.make_payload("report.pdf", "report.pdf", FileType::File, "");
     }
 };
 
@@ -150,4 +158,151 @@ TEST_CASE("Enabling API vision asks for upload confirmation and honors OK and Ca
     checkbox->click();
     CHECK(confirmations == 2);
     CHECK(editor.result().image_analysis_enabled == accept);
+}
+
+TEST_CASE("Custom API thinking budget and request timeout persist and can be cleared", "[thinking-budget]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+
+    Settings settings;
+    settings.load();
+    CustomApiEndpoint endpoint;
+    endpoint.name = "Thinking server";
+    endpoint.base_url = "http://localhost:1234/v1";
+    endpoint.model = "thinking-model";
+    endpoint.thinking_budget_tokens = 4096;
+    endpoint.request_timeout_seconds = 300;
+    endpoint.id = settings.upsert_custom_api_endpoint(endpoint);
+    REQUIRE(settings.save());
+
+    Settings reloaded;
+    reloaded.load();
+    auto loaded = reloaded.find_custom_api_endpoint(endpoint.id);
+    CHECK(loaded.thinking_budget_tokens == 4096);
+    CHECK(loaded.request_timeout_seconds == 300);
+
+    loaded.thinking_budget_tokens = 0;
+    loaded.request_timeout_seconds = 0;
+    reloaded.upsert_custom_api_endpoint(loaded);
+    REQUIRE(reloaded.save());
+
+    Settings cleared;
+    cleared.load();
+    const auto result = cleared.find_custom_api_endpoint(endpoint.id);
+    REQUIRE(result.id == endpoint.id);
+    CHECK(result.thinking_budget_tokens == 0);
+    CHECK(result.request_timeout_seconds == 0);
+}
+
+TEST_CASE("Custom API limits default to off and reject unusable stored values", "[thinking-budget]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    Settings settings;
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path) << "[CustomApis]\nCustomApiIds=legacy,negative,garbage,oversized\n"
+        "[CustomApi_legacy]\nName=Legacy\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\n"
+        "[CustomApi_negative]\nName=Negative\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\n"
+        "ThinkingBudgetTokens=-5\nRequestTimeoutSeconds=-1\n"
+        "[CustomApi_garbage]\nName=Garbage\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\n"
+        "ThinkingBudgetTokens=lots\nRequestTimeoutSeconds=99999999999999999999\n"
+        "[CustomApi_oversized]\nName=Oversized\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\n"
+        "ThinkingBudgetTokens=999999999\nRequestTimeoutSeconds=999999999\n";
+    settings.load();
+
+    for (const std::string id : {"legacy", "negative", "garbage"}) {
+        INFO(id);
+        const auto endpoint = settings.find_custom_api_endpoint(id);
+        REQUIRE(endpoint.id == id);
+        CHECK(endpoint.thinking_budget_tokens == 0);
+        CHECK(endpoint.request_timeout_seconds == 0);
+    }
+    const auto oversized = settings.find_custom_api_endpoint("oversized");
+    CHECK(oversized.thinking_budget_tokens == kMaxThinkingBudgetTokens);
+    CHECK(oversized.request_timeout_seconds == kMaxApiRequestTimeoutSeconds);
+}
+
+TEST_CASE("Custom API dialog keeps the thinking budget and request timeout", "[thinking-budget]")
+{
+    QtAppContext qt;
+    const CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model",
+                                     false, 2048, 300};
+    CustomApiDialog editor(nullptr, endpoint);
+    auto* budget = editor.findChild<QSpinBox*>(QStringLiteral("apiThinkingBudget"));
+    auto* timeout = editor.findChild<QSpinBox*>(QStringLiteral("apiRequestTimeout"));
+    REQUIRE(budget);
+    REQUIRE(timeout);
+    CHECK(budget->value() == 2048);
+    CHECK(timeout->value() == 300);
+    CHECK(budget->minimum() == 0);
+    CHECK(budget->maximum() == kMaxThinkingBudgetTokens);
+    CHECK(budget->singleStep() == 1024);
+    CHECK(timeout->minimum() == 0);
+    CHECK(timeout->maximum() == kMaxApiRequestTimeoutSeconds);
+    CHECK(timeout->singleStep() == 30);
+    CHECK(editor.result().thinking_budget_tokens == 2048);
+    CHECK(editor.result().request_timeout_seconds == 300);
+
+    budget->setValue(0);
+    timeout->setValue(0);
+    CHECK(budget->text() == QStringLiteral("Off"));
+    CHECK(timeout->text() == QStringLiteral("Default"));
+    CHECK(editor.result().thinking_budget_tokens == 0);
+    CHECK(editor.result().request_timeout_seconds == 0);
+
+    CustomApiDialog fresh;
+    CHECK(fresh.result().thinking_budget_tokens == 0);
+    CHECK(fresh.result().request_timeout_seconds == 0);
+}
+
+TEST_CASE("Only a saved connection with a request timeout reports one", "[thinking-budget]")
+{
+    CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "test-model"};
+    CHECK_FALSE(LLMClient("", "test-model", endpoint.base_url).configured_request_timeout().has_value());
+    CHECK_FALSE(LLMClient(endpoint).configured_request_timeout().has_value());
+
+    endpoint.request_timeout_seconds = 300;
+    const auto configured = LLMClient(endpoint).configured_request_timeout();
+    REQUIRE(configured.has_value());
+    CHECK(*configured == std::chrono::seconds(300));
+}
+
+TEST_CASE("Thinking budget leaves separate room for the answer", "[thinking-budget]")
+{
+    CHECK(ChatCompletionTransport::output_token_limit(91, 0) == 91);
+    CHECK(ChatCompletionTransport::output_token_limit(0, 2048) == 0);
+    CHECK(ChatCompletionTransport::output_token_limit(128, 2048) == 2731);
+    CHECK(ChatCompletionTransport::output_token_limit(256, 4096) == 5462);
+    CHECK(ChatCompletionTransport::output_token_limit(91, 1000) == 1512);
+}
+
+TEST_CASE("Custom API requests change only when a thinking budget is set", "[thinking-budget]")
+{
+    CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "test-model"};
+    LLMClient original("", "test-model", endpoint.base_url);
+    LLMClient off(endpoint);
+    const auto completion = APICompletionTestAccess::payload(off, "task");
+    const auto categorization = APICompletionTestAccess::categorization_payload(off);
+    CHECK(completion == APICompletionTestAccess::payload(original, "task"));
+    CHECK(categorization == APICompletionTestAccess::categorization_payload(original));
+    CHECK(completion.find("reasoning_budget_tokens") == std::string::npos);
+    CHECK(categorization.find("reasoning_budget_tokens") == std::string::npos);
+
+    endpoint.thinking_budget_tokens = 2048;
+    LLMClient thinking(endpoint);
+    const auto parse = [](const std::string& payload) {
+        return QJsonDocument::fromJson(QByteArray::fromStdString(payload)).object();
+    };
+    const auto capped = parse(APICompletionTestAccess::payload(thinking, "task"));
+    CHECK(capped.value("max_tokens").toInt() == 2731);
+    CHECK(capped.value("reasoning_budget_tokens").toInt() == 2048);
+    const auto uncapped = parse(APICompletionTestAccess::uncapped_payload(thinking, "task"));
+    CHECK_FALSE(uncapped.contains("max_tokens"));
+    CHECK(uncapped.value("reasoning_budget_tokens").toInt() == 2048);
+    const auto categorize = parse(APICompletionTestAccess::categorization_payload(thinking));
+    CHECK(categorize.value("model").toString() == QStringLiteral("test-model"));
+    CHECK_FALSE(categorize.contains("max_tokens"));
+    CHECK(categorize.value("reasoning_budget_tokens").toInt() == 2048);
 }

@@ -320,7 +320,7 @@ Custom local GGUF models can also be used for image analysis when their custom L
 
 You can also use a vision-capable **OpenAI-compatible API connection**, including a local llama.cpp, LM Studio, or Ollama server. Add or edit the connection in **Select LLM**, check **Vision-capable model**, then expand **Downloads** and choose **Connection: &lt;name&gt;** in **Image analysis models → Visual model**. Click **OK** and enable image-content analysis in the main window. The text/categorization model and visual model are selected independently. Existing API connections require this explicit vision opt-in. Enabling **Vision-capable model** opens an **OK / Cancel** notice explaining that images will be sent to the configured server. **Cancel** leaves the option off. Saved enabled connections do not prompt again during scans.
 
-For an API visual backend, AI File Sorter sends the image contents to that connection; the server must already have a vision model and any required projector loaded. No local GGUF or MMProj download is required in AI File Sorter. Requests use `/chat/completions` with an embedded PNG image, resized to at most 1536 pixels on its longest side with orientation applied and source metadata removed. A second, text-only request creates the filename from the description. Original file extensions and the configured filename word limit are preserved. API keys are optional for servers that do not require authentication, and `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` applies to each request (60 seconds by default).
+For an API visual backend, AI File Sorter sends the image contents to that connection; the server must already have a vision model and any required projector loaded. No local GGUF or MMProj download is required in AI File Sorter. Requests use `/chat/completions` with an embedded PNG image, resized to at most 1536 pixels on its longest side with orientation applied and source metadata removed. A second, text-only request creates the filename from the description. Original file extensions and the configured filename word limit are preserved. API keys are optional for servers that do not require authentication. Each request waits for the connection's **Request timeout**; when that is **Default**, `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` applies (60 seconds if unset). A **Thinking budget** set on the connection applies to both requests.
 
 ### Required visual LLM files
 
@@ -1253,7 +1253,7 @@ Timeouts and logging:
 
 - `AI_FILE_SORTER_LOCAL_LLM_TIMEOUT` - seconds to wait for local LLM responses (default 60).
 - `AI_FILE_SORTER_REMOTE_LLM_TIMEOUT` - seconds to wait for OpenAI/Gemini responses (default 10).
-- `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` - seconds to wait for custom OpenAI-compatible API responses (default 60).
+- `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` - seconds to wait for custom OpenAI-compatible API responses (default 60). A connection's **Request timeout** setting takes precedence.
 - `AI_FILE_SORTER_REMOTE_REQUESTS_PER_MINUTE` - optional pacing limit for remote LLM calls. Use this for rate-limited providers such as OpenRouter; for example, `20` keeps requests within a 20 requests/minute quota. `0` or unset disables pacing. The same value can also be set in `config.ini` as `RemoteRequestsPerMinute` under `[Settings]`.
 - `AI_FILE_SORTER_LLAMA_LOGS` - enable verbose llama.cpp logs (`1`/`true`); also honors `LLAMA_CPP_DEBUG_LOGS`.
 
@@ -1464,7 +1464,12 @@ Prefer an OpenAI-compatible endpoint such as **LM Studio**, **Ollama**, or your 
 
 Local and private-network API servers do not require public internet access. AI File Sorter connects directly to the configured custom endpoint and reports any connection errors from that request.
 
-Use this option for local servers or remote providers that follow the OpenAI-style API shape. Response time can be tuned with `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT`; rate-limited providers can be paced with `AI_FILE_SORTER_REMOTE_REQUESTS_PER_MINUTE` or `[Settings] RemoteRequestsPerMinute` (see [Environment variables](#environment-variables)).
+For thinking models, the connection dialog has two optional settings:
+
+- **Thinking budget (tokens)** - sends `reasoning_budget_tokens` with each request and raises any `max_tokens` limit so the answer keeps its own room. **Off** (0) leaves requests unchanged; keep it off if the server does not support `reasoning_budget_tokens`.
+- **Request timeout (seconds)** - how long to wait for each reply. Increase it when using a large thinking budget. **Default** (0) uses `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT`, or 60 seconds. Folder-name translation waits 45 seconds unless the connection sets a **Request timeout**; the environment variable does not lengthen it.
+
+Use this option for local servers or remote providers that follow the OpenAI-style API shape. Response time can be tuned with the connection's **Request timeout** or `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT`; rate-limited providers can be paced with `AI_FILE_SORTER_REMOTE_REQUESTS_PER_MINUTE` or `[Settings] RemoteRequestsPerMinute` (see [Environment variables](#environment-variables)).
 
 ---
 
