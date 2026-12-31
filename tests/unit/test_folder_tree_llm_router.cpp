@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include "LLMErrors.hpp"
+#include "LocalLLMPromptBuilder.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <sstream>
@@ -346,4 +347,55 @@ TEST_CASE("FolderTreeLLMRouter comparison controls allow isolated ablations", "[
         }, {}, {purpose, reconsider});
     CHECK(static_cast<bool>(result) == !reconsider);
     CHECK(calls == (reconsider ? 3 : 2));
+}
+
+TEST_CASE("FolderTreeLLMRouter names new folders in the requested category language", "[llm-routing][folder-language]")
+{
+    const FolderTreeCatalog::Catalog catalog({{"Finance", 1}, {"Finance/Invoices", 2}});
+    const auto run = [&](const std::string& language) {
+        std::vector<std::string> contexts;
+        FolderTreeRoutingOptions options;
+        options.new_folder_language = language;
+        const auto result = FolderTreeLLMRouter::select(catalog, true, "Finance", "Forecasts", {},
+            [&](const auto& context, const auto&) {
+                contexts.push_back(context);
+                return contexts.size() == 1 ? std::string(R"({"targetFolder":null,"createFolder":false})")
+                                            : selected("Finance/Prognosen", true);
+            }, {}, options);
+        REQUIRE(result);
+        REQUIRE(contexts.size() == 2);
+        return contexts;
+    };
+
+    const auto english = run("");
+    const auto german = run("German");
+    // Existing-folder comparisons and English requests are unchanged; only the proposal gains a block.
+    CHECK(german[0] == english[0]);
+    REQUIRE(german[1].size() > english[1].size());
+    CHECK(german[1].compare(0, english[1].size(), english[1]) == 0);
+    const auto instruction = german[1].substr(english[1].size());
+    CHECK(instruction.find("German") != std::string::npos);
+    CHECK(instruction.find("NEW folder") != std::string::npos);
+    CHECK(instruction.find("existing parent folder names exactly as listed") != std::string::npos);
+    CHECK(LocalLLMPromptBuilder::build_user_prompt("report.pdf", "report.pdf", FileType::File, german[1])
+              .find(instruction) != std::string::npos);
+}
+
+TEST_CASE("Folder proposals accept non-ASCII folder names", "[llm-routing][folder-language]")
+{
+    const FolderTreeCatalog::Catalog catalog({{"Finance", 1}});
+    const std::string name = GENERATE(std::string("Finance/Pr\xC3\xBC" "fberichte \xC3\x9C" "bersee"),
+                                      std::string("Finance/\xE8\xAB\x8B\xE6\xB1\x82\xE6\x9B\xB8"),
+                                      std::string("\xD0\x9E\xD1\x82\xD1\x87\xD1\x91\xD1\x82\xD1\x8B"));
+    const auto result = FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [&](const auto& context, const auto&) {
+            return context.find(FolderTreeSelectionContract::kProposalMarker) != std::string::npos
+                ? selected(name, true) : std::string(R"({"targetFolder":null,"createFolder":false})");
+        }, [&](auto candidate) -> std::optional<FolderTreeCatalog::Selection> {
+            const auto allocated = FolderStructurePattern::allocate_proposed_path(catalog, candidate.relative_path);
+            return allocated ? FolderTreeCatalog::resolve_target_path(*allocated, catalog, true) : std::nullopt;
+        });
+    REQUIRE(result);
+    CHECK(result->relative_path == name);
+    CHECK(result->suggested_new);
 }

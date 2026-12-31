@@ -1032,6 +1032,18 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
             record.target_folder_relative_path = validation.normalized_path;
             record.target_folder_suggested_new = !target_exists;
             record.target_folder_exists = target_exists;
+            if (target_item->text() != target_item->data(kTargetFolderRole).toString()) {
+                // A hand-typed target is the user's choice and stays valid in every category language.
+                record.folder_language = "*";
+            } else {
+                // An unchanged saved proposal keeps the language that named it, so another one can still replace it.
+                const auto saved = db_manager->get_folder_tree_routing(
+                    file_name, file_type_label == "D" ? FileType::Directory : FileType::File, file_path, base_dir_,
+                    folder_tree_fingerprint, allow_new, resolved.category, resolved.subcategory);
+                record.folder_language =
+                    saved && saved->target_folder_relative_path == validation.normalized_path
+                    ? saved->folder_language : categoryLanguageDisplay(category_language_);
+            }
             db_manager->insert_or_update_folder_tree_routing(file_name,
                                                              file_type_label,
                                                              file_path,

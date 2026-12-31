@@ -591,6 +591,15 @@ void DatabaseManager::initialize_schema() {
         db_log(spdlog::level::err, "Failed to create folder_tree_routing lookup index: {}", error_msg);
         sqlite3_free(error_msg);
     }
+
+    error_msg = nullptr;
+    if (sqlite3_exec(db, "ALTER TABLE folder_tree_routing ADD COLUMN folder_language TEXT NOT NULL DEFAULT '';",
+                     nullptr, nullptr, &error_msg) != SQLITE_OK) {
+        if (!is_duplicate_column_error(error_msg)) {
+            db_log(spdlog::level::warn, "Failed to add folder_language column: {}", error_msg ? error_msg : "");
+        }
+        sqlite3_free(error_msg);
+    }
 }
 
 void DatabaseManager::initialize_taxonomy_schema() {
@@ -1775,8 +1784,8 @@ bool DatabaseManager::insert_or_update_folder_tree_routing(
              allow_new_folders, semantic_category, semantic_subcategory,
              semantic_target_folder, best_existing_folder, best_existing_score,
              target_folder_relative_path, target_folder_suggested_new, target_folder_exists,
-             updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+             folder_language, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(file_name, file_type, dir_path, destination_root, tree_fingerprint,
                     allow_new_folders, semantic_category, semantic_subcategory)
         DO UPDATE SET
@@ -1786,6 +1795,9 @@ bool DatabaseManager::insert_or_update_folder_tree_routing(
             target_folder_relative_path = excluded.target_folder_relative_path,
             target_folder_suggested_new = excluded.target_folder_suggested_new,
             target_folder_exists = excluded.target_folder_exists,
+            folder_language = CASE
+                WHEN folder_language = '*' AND target_folder_relative_path = excluded.target_folder_relative_path
+                THEN '*' ELSE excluded.folder_language END,
             updated_at = CURRENT_TIMESTAMP;
     )";
 
@@ -1810,6 +1822,7 @@ bool DatabaseManager::insert_or_update_folder_tree_routing(
     sqlite3_bind_text(stmt.get(), 12, record.target_folder_relative_path.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(stmt.get(), 13, record.target_folder_suggested_new ? 1 : 0);
     sqlite3_bind_int(stmt.get(), 14, record.target_folder_exists ? 1 : 0);
+    sqlite3_bind_text(stmt.get(), 15, record.folder_language.c_str(), -1, SQLITE_TRANSIENT);
 
     if (sqlite3_step(stmt.get()) != SQLITE_DONE) {
         db_log(spdlog::level::err, "Failed to upsert folder-tree routing for '{}': {}",
@@ -1857,7 +1870,7 @@ DatabaseManager::get_folder_tree_routing(
         SELECT destination_root, tree_fingerprint, allow_new_folders,
                semantic_category, semantic_subcategory, semantic_target_folder,
                best_existing_folder, best_existing_score, target_folder_relative_path,
-               target_folder_suggested_new, target_folder_exists
+               target_folder_suggested_new, target_folder_exists, folder_language
         FROM folder_tree_routing
         WHERE file_name IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?)) AND file_type = ? AND dir_path IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?))
           AND destination_root IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?)) AND tree_fingerprint = ?
@@ -1904,6 +1917,7 @@ DatabaseManager::get_folder_tree_routing(
     record.target_folder_relative_path = text_at(8);
     record.target_folder_suggested_new = sqlite3_column_int(stmt.get(), 9) != 0;
     record.target_folder_exists = sqlite3_column_int(stmt.get(), 10) != 0;
+    record.folder_language = text_at(11);
     return record;
 }
 

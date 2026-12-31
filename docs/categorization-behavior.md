@@ -62,6 +62,18 @@ off by default. An existing saved sorting-mode choice is preserved, including
 - Suggested filenames for supported rename flows are localized the same way.
 - Translation preserves proper names, acronyms and identifiers and does not
   change the category's meaning or level of detail.
+- With **Use existing folder structure** and new folders allowed, a non-English
+  category language asks the model to name new folder segments in that language.
+  Existing folders keep their names, and English prompts are unchanged.
+- A saved suggestion for a folder that does not exist yet is reused only in the
+  language that named it. Suggestions saved before languages were recorded count
+  as English, including ones typed by hand. A target typed in the review dialog
+  from now on is reused in every language. Routes to folders on disk are always
+  reused.
+- If the model fails, is stopped or finds no folder, a suggestion in another
+  language is used as it is and replaced on a later run. A file with a saved
+  category but no usable suggestion keeps the category and is listed without a
+  target folder.
 
 ## Suggested filenames
 
@@ -76,6 +88,11 @@ JSON filename wrapper is unwrapped without adding its keys to the filename.
 Document analysis extracts up to 8,000 bytes of useful UTF-8 text by default.
 Office XML is streamed past style definitions before applying that text limit;
 raw XML scanning is separately bounded at 64 MiB. Text is kept on UTF-8 boundaries.
+
+When a file's content is analyzed again, its saved category stays in place until a
+new one is stored. If categorization fails or is stopped, the old category is kept
+and the next run tries again. Runs that suggest only names, or no names, keep the
+saved category or name.
 
 Local models count the complete chat prompt with their native tokenizer and
 reserve response tokens. Document requests can grow from the configured context

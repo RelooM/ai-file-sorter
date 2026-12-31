@@ -1192,6 +1192,9 @@ std::optional<DatabaseManager::ResolvedCategory> CategorizationService::try_cach
         db_manager.get_categorization_policy(dir_path, item_name, file_type) != whitelist_cache_policy()) {
         return std::nullopt;
     }
+    if (db_manager.get_categorization_policy(dir_path, item_name, file_type) == kContentRefreshPolicy) {
+        return std::nullopt; // Newer content evidence is about to replace this category.
+    }
 
     const std::string sanitized_category = Utils::sanitize_path_label(cached->category);
     const std::string sanitized_subcategory = Utils::sanitize_path_label(cached->subcategory);
@@ -1263,6 +1266,8 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         FolderTreeCatalog::best_semantic_match(catalog, semantic.category, semantic.subcategory);
     const auto plugin_profiles = folder_structure_profiles();
     const auto structure_profile = FolderStructurePattern::infer_profile(catalog, plugin_profiles);
+    const CategoryLanguage language = settings.get_category_language();
+    const std::string language_name = categoryLanguageDisplay(language);
 
     auto reuse_pending_proposal = [&](FolderTreeCatalog::Selection selection) {
         if (!allow_new || !selection.suggested_new) {
@@ -1317,6 +1322,7 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         record.target_folder_relative_path = selection.relative_path;
         record.target_folder_suggested_new = selection.suggested_new;
         record.target_folder_exists = selection.exists;
+        record.folder_language = language_name;
         db_manager.insert_or_update_folder_tree_routing(display_name,
                                                         file_type_cache_label(file_type),
                                                         dir_path,
@@ -1346,6 +1352,7 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
             ? FolderTreeCatalog::resolve_target_path(*allocated, *physical_siblings, allow_new) : std::nullopt;
     };
 
+    std::optional<FolderTreeCatalog::Selection> other_language_proposal;
     if (auto cached = db_manager.get_folder_tree_routing(display_name,
                                                          file_type,
                                                          dir_path,
@@ -1357,7 +1364,13 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         if (auto selection = FolderTreeCatalog::resolve_target_path(cached->target_folder_relative_path,
                                                                     catalog,
                                                                     allow_new)) {
-            if (const auto selected = validate_proposal(*selection)) {
+            // A proposed name only carries over within its language; folders on disk keep theirs.
+            const bool other_language = selection->suggested_new && cached->folder_language != "*" &&
+                (cached->folder_language.empty() ? categoryLanguageDisplay(CategoryLanguage::English)
+                                                 : cached->folder_language) != language_name;
+            if (other_language) {
+                other_language_proposal = selection;
+            } else if (const auto selected = validate_proposal(*selection)) {
                 persist_route(*selected);
                 auto routed = attach_selection(*selected);
                 emit_progress_message(progress_callback, "ROUTE-CACHE", display_name, routed, display_path, prompt_path);
@@ -1367,6 +1380,10 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
     }
 
     std::optional<FolderTreeCatalog::Selection> selection;
+    FolderTreeRoutingOptions routing_options;
+    if (language != CategoryLanguage::English) {
+        routing_options.new_folder_language = language_name;
+    }
 
     try {
         selection = FolderTreeLLMRouter::select(planning_catalog, allow_new,
@@ -1383,10 +1400,18 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
                 // Planning entries include uncreated proposals; validate physical flags and numbering before retry ends.
                 const auto physical = FolderTreeCatalog::resolve_target_path(candidate.relative_path, catalog, allow_new);
                 return physical ? validate_proposal(*physical) : std::nullopt;
-            });
+            }, routing_options);
     } catch (const std::exception& ex) {
         if (core_logger) {
             core_logger->warn("Folder-tree routing LLM failed for '{}': {}", display_name, ex.what());
+        }
+    }
+    if (!selection && other_language_proposal) {
+        // Nothing replaced the saved proposal: use it, and leave its row alone so its language is retried later.
+        if (const auto kept = validate_proposal(*other_language_proposal)) {
+            auto routed = attach_selection(*kept);
+            emit_progress_message(progress_callback, "ROUTE-CACHE", display_name, routed, display_path, prompt_path);
+            return routed;
         }
     }
     if (!selection) {
@@ -1767,17 +1792,38 @@ std::optional<CategorizedFile> CategorizationService::categorize_single_entry(
         }
     }
 
-    if (auto retry = handle_empty_result(entry,
-                                         dir_path,
-                                         resolved,
-                                         use_consistency_hints,
-                                         is_local_llm,
-                                         recategorization_callback)) {
+    // A failure keeps a saved category in the review and in the cache; without a folder only its target is missing.
+    bool kept_saved_category = false;
+    const bool folder_tree_sorting = settings.get_sorting_mode() == SortingMode::ExistingFolderTree;
+    if (resolved.taxonomy_id == -1 &&
+        (folder_tree_sorting ||
+         db_manager.get_categorization_policy(dir_path, entry.file_name, entry.type) == kContentRefreshPolicy)) {
+        auto saved = db_manager.get_categorized_file(dir_path, entry.file_name, entry.type);
+        if (saved && !saved->category.empty() &&
+            match_whitelist_labels(saved->category, saved->subcategory, settings)) {
+            resolved = {saved->taxonomy_id, saved->category, saved->subcategory};
+            resolved.folder_tree_mode = folder_tree_sorting;
+            resolved.folder_tree_allow_new_folders = folder_tree_sorting && settings.get_suggest_new_folders();
+            kept_saved_category = true;
+        }
+    }
+
+    if (kept_saved_category) {
+        if (core_logger) {
+            core_logger->warn("No usable result for '{}'; keeping its saved category.", entry.file_name);
+        }
+    } else if (auto retry = handle_empty_result(entry,
+                                                dir_path,
+                                                resolved,
+                                                use_consistency_hints,
+                                                is_local_llm,
+                                                recategorization_callback)) {
         return retry;
     }
 
     // An unassigned review row must not become a cached categorization or a learned hint.
-    if (resolved.taxonomy_id != -1 && !resolved.category.empty() && !resolved.subcategory.empty()) {
+    if (!kept_saved_category &&
+        resolved.taxonomy_id != -1 && !resolved.category.empty() && !resolved.subcategory.empty()) {
         update_storage_with_result(entry,
                                    dir_path,
                                    resolved,
@@ -2142,13 +2188,16 @@ void CategorizationService::update_storage_with_result(const FileEntry& entry,
                           resolved.subcategory.empty() ? "<none>" : resolved.subcategory);
     }
 
+    // Runs that suggest no names must not erase a saved one.
+    const auto saved = suggested_name.empty()
+        ? db_manager.get_categorized_file(dir_path, entry.file_name, entry.type) : std::nullopt;
     const bool stored = db_manager.insert_or_update_file_with_categorization(
         entry.file_name,
         entry.type == FileType::File ? "F" : "D",
         dir_path,
         resolved,
         used_consistency_hints,
-        suggested_name);
+        saved ? saved->suggested_name : suggested_name);
     if (stored && settings.get_effective_use_whitelist()) {
         db_manager.set_categorization_policy(dir_path, entry.file_name, entry.type, whitelist_cache_policy());
     }

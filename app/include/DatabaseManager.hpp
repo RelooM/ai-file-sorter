@@ -13,6 +13,9 @@
 
 class IStorageProvider;
 
+/** @brief Policy of a category that newer content evidence is about to replace; it is kept until then. */
+inline constexpr char kContentRefreshPolicy[] = "content-refresh-v1";
+
 class DatabaseManager {
 public:
     explicit DatabaseManager(std::string config_dir);
@@ -87,6 +90,11 @@ public:
         std::string target_folder_relative_path;
         bool target_folder_suggested_new{false};
         bool target_folder_exists{false};
+        /**
+         * @brief Category language a proposed new folder was named in; empty on rows written before
+         * languages were recorded (treated as English). "*" marks a folder typed by the user.
+         */
+        std::string folder_language{};
     };
 
     /**

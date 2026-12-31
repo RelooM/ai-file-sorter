@@ -3,6 +3,7 @@
 #include "CategorizationDialog.hpp"
 #include "CloudCompatibilityProvider.hpp"
 #include "DatabaseManager.hpp"
+#include "FolderTreeCatalog.hpp"
 #include "IFilePreviewService.hpp"
 #include "Language.hpp"
 #include "Logger.hpp"
@@ -1457,4 +1458,113 @@ TEST_CASE("CategorizationDialog records confirmed categories as learned behavior
     CHECK(examples.front().category == "Manuals");
     CHECK(examples.front().subcategory == "Product Guides");
     CHECK(examples.front().context_text == file.learning_context);
+}
+
+TEST_CASE("CategorizationDialog records the language of confirmed folder-tree routes", "[folder-language]") {
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    QtAppContext qt_context;
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    DatabaseManager database(config_dir.path().string());
+
+    TempDir temp_dir;
+    const std::filesystem::path base = temp_dir.path();
+    const std::string base_text = Utils::path_to_utf8(base);
+    const std::string file_name = "earth_space.jpg";
+    std::ofstream(base / file_name).put('x');
+    const auto fingerprint = FolderTreeCatalog::Catalog::scan(base).fingerprint();
+    const auto stored = [&] {
+        const auto record = database.get_folder_tree_routing(file_name, FileType::File, base_text, base_text,
+            fingerprint, true, "40-49 Media", "41 Photos");
+        REQUIRE(record.has_value());
+        return *record;
+    };
+    const auto close_dialog = [&](const std::string& edited_target) {
+        TempDir undo_dir;
+        CategorizationDialog dialog(&database, true, undo_dir.path().string(), CategoryLanguage::German);
+        CategorizedFile file = suggested_folder_tree_file(base, file_name);
+        if (!edited_target.empty()) {
+            dialog.test_set_entries({file});
+            auto* table = dialog.findChild<QTableView*>();
+            REQUIRE(table != nullptr);
+            auto* model = qobject_cast<QStandardItemModel*>(table->model());
+            REQUIRE(model != nullptr);
+            model->item(0, 6)->setText(QString::fromStdString(edited_target));
+        } else {
+            file.target_folder_relative_path = stored().target_folder_relative_path;
+            dialog.test_set_entries({file});
+        }
+        dialog.close();
+    };
+
+    close_dialog("40-49 Media/Fotos");
+    CHECK(stored().target_folder_relative_path == "40-49 Media/Fotos");
+    CHECK(stored().folder_language == "*");
+
+    // Reopening and closing the review keeps a hand-typed folder marked as the user's choice.
+    close_dialog("");
+    CHECK(stored().folder_language == "*");
+
+    std::filesystem::remove(base / file_name);
+}
+
+TEST_CASE("CategorizationDialog tags accepted proposals with the category language", "[folder-language]") {
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    QtAppContext qt_context;
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    DatabaseManager database(config_dir.path().string());
+
+    TempDir temp_dir;
+    const std::filesystem::path base = temp_dir.path();
+    const std::string base_text = Utils::path_to_utf8(base);
+    std::ofstream(base / "earth_space.jpg").put('x');
+    const auto fingerprint = FolderTreeCatalog::Catalog::scan(base).fingerprint();
+
+    TempDir undo_dir;
+    CategorizationDialog dialog(&database, true, undo_dir.path().string(), CategoryLanguage::German);
+    dialog.test_set_entries({suggested_folder_tree_file(base, "earth_space.jpg")});
+    dialog.close();
+
+    const auto record = database.get_folder_tree_routing("earth_space.jpg", FileType::File, base_text, base_text,
+        fingerprint, true, "40-49 Media", "41 Photos");
+    REQUIRE(record.has_value());
+    CHECK(record->folder_language == "German");
+}
+
+TEST_CASE("CategorizationDialog keeps the recorded language of an unchanged saved proposal", "[folder-language]") {
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    QtAppContext qt_context;
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    DatabaseManager database(config_dir.path().string());
+
+    TempDir temp_dir;
+    const std::filesystem::path base = temp_dir.path();
+    const std::string base_text = Utils::path_to_utf8(base);
+    const std::string file_name = "earth_space.jpg";
+    std::ofstream(base / file_name).put('x');
+    const auto file = suggested_folder_tree_file(base, file_name);
+
+    // Shown again because the model could not replace it; closing the review must not end the retries.
+    DatabaseManager::FolderTreeRoutingRecord route;
+    route.destination_root = base_text;
+    route.tree_fingerprint = FolderTreeCatalog::Catalog::scan(base).fingerprint();
+    route.allow_new_folders = true;
+    route.semantic_category = file.category;
+    route.semantic_subcategory = file.subcategory;
+    route.target_folder_relative_path = file.target_folder_relative_path;
+    route.target_folder_suggested_new = true;
+    route.folder_language = "English";
+    REQUIRE(database.insert_or_update_folder_tree_routing(file_name, "F", base_text, route));
+
+    TempDir undo_dir;
+    CategorizationDialog dialog(&database, true, undo_dir.path().string(), CategoryLanguage::German);
+    dialog.test_set_entries({file});
+    dialog.close();
+
+    const auto record = database.get_folder_tree_routing(file_name, FileType::File, base_text, base_text,
+        route.tree_fingerprint, true, file.category, file.subcategory);
+    REQUIRE(record.has_value());
+    CHECK(record->folder_language == route.folder_language);
 }
