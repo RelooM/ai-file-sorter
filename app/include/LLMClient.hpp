@@ -12,6 +12,11 @@ public:
      * @brief Create an OpenAI-compatible client, optionally targeting a custom base URL.
      */
     LLMClient(std::string api_key, std::string model, std::string base_url = std::string());
+    /**
+     * @brief Create a client for a saved custom connection, applying its thinking budget and timeout.
+     * @param endpoint Custom API connection with base URL and model id.
+     */
+    explicit LLMClient(const CustomApiEndpoint& endpoint);
     ~LLMClient() override;
     std::string categorize_file(const std::string& file_name,
                                 const std::string& file_path,
@@ -19,6 +24,7 @@ public:
                                 const std::string& consistency_context) override;
     std::string complete_prompt(const std::string& prompt,
                                 int max_tokens) override;
+    std::optional<std::chrono::milliseconds> configured_request_timeout() const override;
     void set_prompt_logging_enabled(bool enabled) override;
 
 private:
@@ -38,6 +44,9 @@ private:
     bool prompt_logging_enabled{false};
     std::string last_prompt;
     std::string model;
+    int thinking_budget_tokens{0};
+    std::string reasoning_effort;
+    int request_timeout_seconds{0};
 };
 
 #endif

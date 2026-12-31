@@ -4146,7 +4146,7 @@ std::unique_ptr<ILLMClient> MainApp::make_llm_client()
         if (endpoint.id.empty() || endpoint.base_url.empty() || endpoint.model.empty()) {
             throw std::runtime_error("Selected custom API endpoint is missing or invalid. Please re-select it.");
         }
-        auto client = std::make_unique<LLMClient>(endpoint.api_key, endpoint.model, endpoint.base_url);
+        auto client = std::make_unique<LLMClient>(endpoint);
         client->set_prompt_logging_enabled(should_log_prompts());
         schedule_backend_status_label_refresh();
         return client;

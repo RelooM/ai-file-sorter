@@ -579,6 +579,61 @@ Tätä ei voi perua.</translation>
             <translation>API-avain (valinnainen)</translation>
         </message>
         <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="68"></location>
+            <source>Low</source>
+            <translation>Matala</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="69"></location>
+            <source>Medium</source>
+            <translation>Keskitaso</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="70"></location>
+            <source>High</source>
+            <translation>Korkea</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="71"></location>
+            <source>Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it.</source>
+            <translation>Lähetetään asetuksena reasoning_effort. Pois poistaa ajattelun käytöstä. Kun taso on Matala, Keskitaso tai Korkea, aseta ajattelubudjetti, jotta vastaukselle jää tilaa. Jätä arvoon Oletus, jos palvelin ei tue asetusta.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Thinking level</source>
+            <translation>Ajattelun taso</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="65"></location>
+            <source>Off</source>
+            <translation>Pois</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="66"></location>
+            <source>For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens.</source>
+            <translation>Ajatteleville malleille. Rajoittaa ajattelua ja varaa vastaukselle erillisen tilan. Jätä pois käytöstä, jos palvelin ei tue asetusta reasoning_budget_tokens.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
+            <source>Thinking budget (tokens)</source>
+            <translation>Ajattelubudjetti (tokenia)</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="72"></location>
+            <source>Default</source>
+            <translation>Oletus</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="73"></location>
+            <source>How long to wait for each reply. Increase this when using a large thinking budget.</source>
+            <translation>Kuinka kauan kutakin vastausta odotetaan. Suurenna arvoa, kun käytät suurta ajattelubudjettia.</translation>
+        </message>
+        <message>
+            <location filename="../../lib/CustomApiDialog.cpp" line="74"></location>
+            <source>Request timeout (seconds)</source>
+            <translation>Pyynnön aikakatkaisu (sekuntia)</translation>
+        </message>
+        <message>
             <location filename="../../lib/CustomApiDialog.cpp" line="67"></location>
             <source>Enter a base URL (e.g. http://localhost:1234/v1) or a full /chat/completions endpoint.</source>
             <translation>Anna perus-URL-osoite (esim. http://localhost:1234/v1) tai täydellinen /chat/completions-päätepiste.</translation>

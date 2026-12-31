@@ -52,6 +52,16 @@ public:
     static int resolve_remote_requests_per_minute(const CategorizationService& service) {
         return service.resolve_remote_requests_per_minute();
     }
+
+    /**
+     * @brief Returns how long a categorization request may take.
+     * @param service CategorizationService instance under test.
+     * @param is_local_llm Whether the request runs on a local model.
+     * @return Timeout in seconds.
+     */
+    static int resolve_llm_timeout(const CategorizationService& service, bool is_local_llm) {
+        return service.resolve_llm_timeout(is_local_llm);
+    }
 };
 
 #endif // AI_FILE_SORTER_TEST_BUILD

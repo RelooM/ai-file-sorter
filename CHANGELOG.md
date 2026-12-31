@@ -5,6 +5,8 @@
 - With **Use existing folder structure**, newly suggested subfolders are now named in your category language instead of English. Existing folders keep their names. English suggestions saved earlier are replaced the next time you sort in another language. Folders you typed by hand before this version count as English too, so they may be replaced once if your category language is not English.
 - Fixed saved categories and folder suggestions being erased when the AI model could not choose a folder, for example while it was offline or after you stopped the analysis.
 - Fixed saved categories being erased when a file's content was analyzed again and sorting it then failed or was stopped, or when only filenames were being suggested.
+- Use thinking models with custom API connections: set a **Thinking budget** and a **Request timeout** per connection, so answers are no longer crowded out by thinking or cut off while the model is still working. Both are off by default.
+- Choose a **Thinking level** (Default, Off, Low, Medium or High) per custom API connection, including turning thinking off.
 
 ## [2.1.2] - 2026-12-07
 

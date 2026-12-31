@@ -1,6 +1,7 @@
 #include "CustomApiDialog.hpp"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -8,8 +9,11 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTextEdit>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 CustomApiDialog::CustomApiDialog(QWidget* parent)
     : QDialog(parent)
@@ -57,6 +61,29 @@ void CustomApiDialog::setup_ui()
     form->addRow(tr("Base URL or endpoint"), base_url_edit);
     form->addRow(tr("Model"), model_edit);
     form->addRow(tr("API key (optional)"), api_key_row);
+    thinking_level_combo = new QComboBox(this);
+    thinking_level_combo->setObjectName(QStringLiteral("apiThinkingLevel"));
+    thinking_level_combo->addItem(tr("Default"), QString());
+    thinking_level_combo->addItem(tr("Off"), QStringLiteral("none"));
+    thinking_level_combo->addItem(tr("Low"), QStringLiteral("low"));
+    thinking_level_combo->addItem(tr("Medium"), QStringLiteral("medium"));
+    thinking_level_combo->addItem(tr("High"), QStringLiteral("high"));
+    thinking_level_combo->setToolTip(tr("Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it."));
+    form->addRow(tr("Thinking level"), thinking_level_combo);
+    thinking_budget_spin = new QSpinBox(this);
+    thinking_budget_spin->setObjectName(QStringLiteral("apiThinkingBudget"));
+    thinking_budget_spin->setRange(0, kMaxThinkingBudgetTokens);
+    thinking_budget_spin->setSingleStep(1024);
+    thinking_budget_spin->setSpecialValueText(tr("Off"));
+    thinking_budget_spin->setToolTip(tr("For thinking models. Limits thinking and reserves separate room for the answer. Leave off if the server does not support reasoning_budget_tokens."));
+    form->addRow(tr("Thinking budget (tokens)"), thinking_budget_spin);
+    request_timeout_spin = new QSpinBox(this);
+    request_timeout_spin->setObjectName(QStringLiteral("apiRequestTimeout"));
+    request_timeout_spin->setRange(0, kMaxApiRequestTimeoutSeconds);
+    request_timeout_spin->setSingleStep(30);
+    request_timeout_spin->setSpecialValueText(tr("Default"));
+    request_timeout_spin->setToolTip(tr("How long to wait for each reply. Increase this when using a large thinking budget."));
+    form->addRow(tr("Request timeout (seconds)"), request_timeout_spin);
     image_analysis_checkbox = new QCheckBox(tr("Vision-capable model"), this);
     image_analysis_checkbox->setObjectName(QStringLiteral("apiVisionCapability"));
     image_analysis_checkbox->setToolTip(tr("Makes this connection available in the visual model selector. Image contents are sent to the selected server."));
@@ -82,6 +109,9 @@ void CustomApiDialog::wire_signals()
     connect(name_edit, &QLineEdit::textChanged, this, &CustomApiDialog::validate_inputs);
     connect(base_url_edit, &QLineEdit::textChanged, this, &CustomApiDialog::validate_inputs);
     connect(model_edit, &QLineEdit::textChanged, this, &CustomApiDialog::validate_inputs);
+    connect(thinking_level_combo, &QComboBox::currentIndexChanged, this, [this]() {
+        thinking_budget_spin->setEnabled(thinking_level_combo->currentData().toString() != QStringLiteral("none"));
+    });
     connect(image_analysis_checkbox, &QCheckBox::clicked, this, [this](bool checked) {
         if (checked && !confirm_image_upload()) {
             image_analysis_checkbox->setChecked(false);
@@ -117,6 +147,10 @@ void CustomApiDialog::apply_existing(const CustomApiEndpoint& existing)
     model_edit->setText(QString::fromStdString(existing.model));
     api_key_edit->setText(QString::fromStdString(existing.api_key));
     image_analysis_checkbox->setChecked(existing.image_analysis_enabled);
+    thinking_level_combo->setCurrentIndex(
+        std::max(0, thinking_level_combo->findData(QString::fromStdString(existing.thinking_level))));
+    thinking_budget_spin->setValue(existing.thinking_budget_tokens);
+    request_timeout_spin->setValue(existing.request_timeout_seconds);
     validate_inputs();
 }
 
@@ -139,5 +173,8 @@ CustomApiEndpoint CustomApiDialog::result() const
     endpoint.model = model_edit->text().trimmed().toStdString();
     endpoint.api_key = api_key_edit->text().trimmed().toStdString();
     endpoint.image_analysis_enabled = image_analysis_checkbox->isChecked();
+    endpoint.thinking_level = thinking_level_combo->currentData().toString().toStdString();
+    endpoint.thinking_budget_tokens = thinking_budget_spin->value();
+    endpoint.request_timeout_seconds = request_timeout_spin->value();
     return endpoint;
 }
