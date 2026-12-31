@@ -1,4 +1,5 @@
 #include "AnalysisCoordinator.hpp"
+#include "CategorizationDialog.hpp"
 #include "ImageMetadataTestFixtures.hpp"
 #include "ChatCompletionTestServer.hpp"
 #include "VisualModelCatalog.hpp"
@@ -10,13 +11,16 @@
 #include "FolderTreeSelectionContract.hpp"
 #include "FolderPurposeMetadata.hpp"
 #include "ILLMClient.hpp"
+#include "LLMErrors.hpp"
 #include "JohnnyDecimalValidator.hpp"
 #include "LocalFsProvider.hpp"
+#include "PdfTestFixtures.hpp"
 #include "ResultsCoordinator.hpp"
 #include "Settings.hpp"
 #include "TestHelpers.hpp"
 #include "Utils.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <QImage>
 #include <QString>
@@ -30,6 +34,7 @@
 #include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
 #include <sqlite3.h>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -1456,6 +1461,620 @@ TEST_CASE("A failed categorization keeps the category it was going to replace", 
     CHECK(fixture.summaries == 1);
     CHECK(fixture.saved()->category == "Legal");
 }
+
+#if defined(AI_FILE_SORTER_USE_PDFIUM)
+namespace {
+/** @brief A folder holding one two-page scan, with a document workflow that can use an API vision model. */
+struct ScanFixture : DocumentFixture {
+    ChatCompletionTestServer server;
+    std::vector<std::string> progress;
+    std::string endpoint_id;
+
+    explicit ScanFixture(bool rename_only) : DocumentFixture(rename_only)
+    {
+        endpoint_id = settings.upsert_custom_api_endpoint(
+            {"", "Vision server", "", server.url(), "", "vision-model", true});
+        use_local_visual_model();
+        std::filesystem::remove(source.path() / "note.txt");
+        PdfTestFixtures::write_scanned_pdf(source.path() / "scan.pdf", 2);
+    }
+
+    void use_local_visual_model() { settings.set_visual_model_id("custom:missing-local-vision-model"); }
+    void use_api_visual_model() { settings.set_visual_model_id(http_visual_model_id(endpoint_id)); }
+
+    void answer_pages(const QString& text)
+    {
+        server.respond = [text](const auto&) { return ChatCompletionTestServer::answer(text); };
+    }
+
+    WorkflowResult run()
+    {
+        progress.clear();
+        WorkflowHooks hooks{{}, [this] {
+            ++summaries;
+            return summarize();
+        }, [this](AnalysisWorkflowContext& context) {
+            context.append_progress = [this](const std::string& line) { progress.push_back(line); };
+            if (configure) configure(context);
+        }};
+        return server.run([&] {
+            return run_cached_image_workflow(settings, *database, source.path(), requests, hooks);
+        });
+    }
+
+    void save(const std::string& suggested_name, const std::string& file = "scan.pdf")
+    {
+        DocumentFixture::save(suggested_name, file);
+    }
+
+    std::optional<CategorizedFile> saved(const std::string& file = "scan.pdf")
+    {
+        return DocumentFixture::saved(file);
+    }
+
+    /** @brief Categorize as Legal from page text, and as Finance from the filename alone. */
+    void categorize_by_evidence()
+    {
+        configure = [this](AnalysisWorkflowContext& context) {
+            context.make_llm_client = [this] {
+                return std::make_unique<RoutingLLM>(requests, [](const Request& request) {
+                    return request.context.find("Customer data retention agreement.") == std::string::npos
+                        ? std::string("Finance : Receipts") : std::string("Legal : Data Protection");
+                }, [this] { ++summaries; return summarize(); });
+            };
+        };
+    }
+
+    bool reported(const std::string& text) const
+    {
+        return std::any_of(progress.begin(), progress.end(), [&](const std::string& line) {
+            return line.find(text) != std::string::npos;
+        });
+    }
+};
+} // namespace
+
+TEST_CASE("A scan that failed before is read once a vision connection is selected", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    const bool previously_categorized = GENERATE(false, true);
+    CAPTURE(rename_only, previously_categorized);
+    ScanFixture scan(rename_only);
+    if (previously_categorized) {
+        REQUIRE(scan.database->insert_or_update_file_with_categorization("scan.pdf", "F", scan.source.path().string(),
+            scan.database->resolve_category("Finance", "Receipts"), false));
+    }
+    const auto failed = scan.run();
+    INFO(failed.result.error_message);
+    REQUIRE(failed.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.empty());
+    CHECK(scan.summaries == 0);
+
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement between two companies"));
+    const auto read = scan.run();
+    INFO(read.result.error_message);
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 2);
+    CHECK(scan.reported("[DOC] Reading scanned page 2 of 2 with the image model"));
+    CHECK(scan.summaries == 1);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+    if (previously_categorized) {
+        CHECK(scan.saved()->category == "Finance");
+    } else if (!rename_only) {
+        CHECK(read.review.front().category == "Legal");
+        REQUIRE_FALSE(scan.requests->empty());
+        CHECK(scan.requests->back().context.find("Customer data retention agreement.") != std::string::npos);
+    }
+
+    const auto resumed = scan.run();
+    REQUIRE(resumed.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 2);
+}
+
+TEST_CASE("A scan without readable text is not uploaded again", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("NO_TEXT"));
+    const auto first = scan.run();
+    INFO(first.result.error_message);
+    REQUIRE(first.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 2);
+    const auto second = scan.run();
+    REQUIRE(second.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 2);
+    CHECK(scan.summaries == 0);
+}
+
+TEST_CASE("A scan is retried after the vision server fails", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.server.respond = [](const auto&) -> ChatCompletionTestServer::Reply {
+        return {503, R"({"error":{"message":"temporarily unavailable"}})"};
+    };
+    const auto failed = scan.run();
+    INFO(failed.result.error_message);
+    REQUIRE(failed.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 1);
+
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto retried = scan.run();
+    INFO(retried.result.error_message);
+    REQUIRE(retried.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 3);
+    REQUIRE(retried.review.size() == 1);
+    CHECK(retried.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("A local visual model never reads scans and the failure is not repeated", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    ScanFixture scan(rename_only);
+    const auto first = scan.run();
+    INFO(first.result.error_message);
+    REQUIRE(first.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.reported("[DOC] Analyzing scan.pdf"));
+    const auto second = scan.run();
+    REQUIRE(second.result.status == AnalysisRunStatus::Completed);
+    CHECK_FALSE(scan.reported("[DOC] Analyzing scan.pdf"));
+    CHECK(scan.server.requests.empty());
+    CHECK(scan.summaries == 0);
+}
+
+TEST_CASE("Stopping during a page request cancels the run and keeps the scan pending", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    std::atomic<bool>* stop = nullptr;
+    scan.configure = [&](AnalysisWorkflowContext& context) { stop = &context.stop_analysis; };
+    scan.server.respond = [&](const auto&) -> std::optional<ChatCompletionTestServer::Reply> {
+        stop->store(true);
+        return std::nullopt;
+    };
+    const auto cancelled = scan.run();
+    CHECK(cancelled.result.status == AnalysisRunStatus::Cancelled);
+    CHECK(scan.server.requests.size() == 1);
+    CHECK_FALSE(scan.database->get_categorized_file(scan.source.path().string(), "scan.pdf", FileType::File));
+
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto retried = scan.run();
+    INFO(retried.result.error_message);
+    REQUIRE(retried.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 3);
+    REQUIRE(retried.review.size() == 1);
+    CHECK(retried.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("A scan is retried after the text model fails", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    const bool no_client = GENERATE(false, true);
+    CAPTURE(rename_only, no_client);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto working = scan.summarize;
+    if (no_client) {
+        scan.configure = [&](AnalysisWorkflowContext& context) {
+            // Only document analysis fails; the later filename categorization still gets a client.
+            context.make_llm_client = [make = context.make_llm_client, first = true]() mutable {
+                return std::exchange(first, false) ? std::unique_ptr<ILLMClient>() : make();
+            };
+        };
+    } else {
+        scan.summarize = []() -> std::string { throw std::runtime_error("Network Error: text model offline"); };
+    }
+    const auto failed = scan.run();
+    INFO(failed.result.error_message);
+    REQUIRE(failed.result.status == AnalysisRunStatus::Completed);
+
+    scan.summarize = working;
+    scan.configure = {};
+    const auto retried = scan.run();
+    INFO(retried.result.error_message);
+    REQUIRE(retried.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(retried.review.size() == 1);
+    CHECK(retried.review.front().suggested_name == "privacy_policy.pdf");
+    if (!rename_only) CHECK(retried.review.front().category == "Legal");
+    const auto uploads = scan.server.requests.size();
+    const auto resumed = scan.run();
+    CHECK(scan.server.requests.size() == uploads);
+    REQUIRE(resumed.review.size() == 1);
+    CHECK(resumed.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("A scan saved under its own name without a recorded failure is read", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    const bool has_text = GENERATE(false, true);
+    CAPTURE(rename_only, has_text);
+    ScanFixture scan(rename_only);
+    if (has_text) PdfTestFixtures::write_text_pdf(scan.source.path() / "scan.pdf", "Data retention agreement");
+    const auto label = rename_only ? DatabaseManager::ResolvedCategory{0, "", ""}
+                                   : scan.database->resolve_category("Finance", "Receipts");
+    REQUIRE(scan.database->insert_or_update_file_with_categorization("scan.pdf", "F", scan.source.path().string(),
+        label, false, "scan.pdf", rename_only));
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto read = scan.run();
+    INFO(read.result.error_message);
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    if (has_text) { // Documents with text still count as renamed.
+        CHECK(scan.server.requests.empty());
+        CHECK((read.review.empty() || read.review.front().suggested_name.empty()));
+    } else {
+        REQUIRE(read.review.size() == 1);
+        CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+    }
+}
+
+TEST_CASE("Stopping during a page request keeps the scans that were already read", "[content-routing][scanned-pdf]")
+{
+    ScanFixture scan(false);
+    PdfTestFixtures::write_scanned_pdf(scan.source.path() / "scan2.pdf", 2);
+    scan.save({});
+    scan.save({}, "scan2.pdf");
+    scan.use_api_visual_model();
+    std::atomic<bool>* stop = nullptr;
+    scan.configure = [&](AnalysisWorkflowContext& context) { stop = &context.stop_analysis; };
+    scan.server.respond = [&](const auto&) -> std::optional<ChatCompletionTestServer::Reply> {
+        if (scan.server.requests.size() < 3) {
+            return ChatCompletionTestServer::answer(QStringLiteral("Data retention agreement"));
+        }
+        stop->store(true);
+        return std::nullopt;
+    };
+    const auto stopped = scan.run();
+    INFO(stopped.result.error_message);
+    CHECK(stopped.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(stopped.review.size() == 2);
+    const bool first_was_read = !stopped.review[0].suggested_name.empty();
+    const auto& read = stopped.review[first_was_read ? 0 : 1];
+    const auto& pending = stopped.review[first_was_read ? 1 : 0];
+    CHECK(read.category == "Finance");
+    CHECK(read.suggested_name == "privacy_policy.pdf");
+    CHECK(pending.category == "Finance");
+    CHECK(pending.suggested_name.empty());
+    REQUIRE(scan.saved(read.file_name));
+    CHECK(scan.saved(read.file_name)->category == "Finance");
+    CHECK(scan.saved(read.file_name)->suggested_name == "privacy_policy.pdf");
+    REQUIRE(scan.saved(pending.file_name));
+    CHECK(scan.saved(pending.file_name)->category == "Finance");
+    CHECK(scan.saved(pending.file_name)->suggested_name.empty());
+
+    scan.configure = {};
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto resumed = scan.run();
+    REQUIRE(resumed.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 5);
+    REQUIRE(resumed.review.size() == 2);
+    for (const auto& entry : resumed.review) {
+        CHECK(entry.category == "Finance");
+        CHECK(entry.suggested_name == "privacy_policy.pdf");
+    }
+}
+
+TEST_CASE("Stopping while a transcribed scan is summarized keeps it pending", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    std::atomic<bool>* stop = nullptr;
+    scan.configure = [&](AnalysisWorkflowContext& context) { stop = &context.stop_analysis; };
+    const auto working = scan.summarize;
+    scan.summarize = [&] { stop->store(true); return working(); };
+    CHECK(scan.run().result.status == AnalysisRunStatus::Cancelled);
+    CHECK_FALSE(scan.saved());
+
+    scan.configure = {};
+    scan.summarize = working;
+    const auto retried = scan.run();
+    REQUIRE(retried.review.size() == 1);
+    CHECK(retried.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("Retrying a scan never replaces what the user saved", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    const std::string name = GENERATE("my_chosen_name.pdf", "", "scan.pdf");
+    const bool other_text_model = GENERATE(false, true); // Failures are recorded per text model.
+    CAPTURE(rename_only, name, other_text_model);
+    ScanFixture scan(rename_only);
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    scan.save(name);
+    if (other_text_model) scan.settings.set_openai_model("another-text-model");
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const bool named = name == "my_chosen_name.pdf";
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto result = scan.run();
+        INFO(result.result.error_message);
+        REQUIRE(result.result.status == AnalysisRunStatus::Completed);
+        CHECK(scan.server.requests.size() == (named ? 0 : 2));
+        const auto expected = named ? name : std::string("privacy_policy.pdf");
+        REQUIRE(result.review.size() == 1);
+        CHECK(result.review.front().category == "Finance");
+        CHECK(result.review.front().suggested_name == expected);
+        REQUIRE(scan.saved());
+        CHECK(scan.saved()->category == "Finance");
+        CHECK(scan.saved()->subcategory == "Receipts");
+        CHECK(scan.saved()->suggested_name == expected);
+    }
+}
+
+TEST_CASE("Reading scans in rename-only mode keeps saved categories", "[content-routing][scanned-pdf]")
+{
+    ScanFixture scan(true);
+    scan.save({});
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto read = scan.run();
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+    REQUIRE(scan.saved());
+    CHECK(scan.saved()->category == "Finance");
+    CHECK(scan.saved()->suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("A failed retry leaves the saved row unchanged", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    scan.save({});
+    scan.use_api_visual_model();
+    scan.server.respond = [](const auto&) -> ChatCompletionTestServer::Reply {
+        return {503, R"({"error":{"message":"temporarily unavailable"}})"};
+    };
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 1);
+    REQUIRE(scan.saved());
+    CHECK(scan.saved()->category == "Finance");
+    CHECK(scan.saved()->suggested_name.empty());
+}
+
+TEST_CASE("A category guessed from a scan's filename is replaced once the scan is read", "[content-routing][scanned-pdf]")
+{
+    const bool offer_renames = GENERATE(false, true);
+    const bool confirmed = GENERATE(false, true);
+    const bool other_text_model = GENERATE(false, true);
+    CAPTURE(offer_renames, confirmed, other_text_model);
+    ScanFixture scan(false);
+    scan.settings.set_offer_rename_documents(offer_renames);
+    scan.categorize_by_evidence();
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    REQUIRE(scan.saved());
+    REQUIRE(scan.saved()->category == "Finance");
+    if (confirmed) scan.save({});
+    if (other_text_model) scan.settings.set_openai_model("another-text-model");
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto read = scan.run();
+    INFO(read.result.error_message);
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().category == (confirmed ? "Finance" : "Legal"));
+    CHECK(read.review.front().suggested_name == (offer_renames ? "privacy_policy.pdf" : ""));
+    // Nothing could change for a kept category without renames, so nothing is uploaded.
+    CHECK(scan.server.requests.size() == (confirmed && !offer_renames ? 0 : 2));
+}
+
+TEST_CASE("Rejected scans are uploaded again only after the connection changes", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    const auto reply = GENERATE(
+        ChatCompletionTestServer::Reply{400, R"({"error":{"message":"image input is not supported"}})", {}},
+        ChatCompletionTestServer::Reply{413, R"({"error":{"message":"payload too large"}})", {}},
+        ChatCompletionTestServer::Reply{500, R"({"error":{"message":"the reply reached max tokens while still thinking, so it has no answer"}})", {}},
+        ChatCompletionTestServer::Reply{200, R"({"choices":[{"message":{"content":""}}]})", {}});
+    CAPTURE(rename_only, reply.status);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.server.respond = [&](const auto&) { return reply; };
+    for (int pass = 0; pass < 3; ++pass) {
+        const auto rejected = scan.run();
+        INFO(rejected.result.error_message);
+        REQUIRE(rejected.result.status == AnalysisRunStatus::Completed);
+        CHECK(scan.server.requests.size() == 1);
+    }
+
+    auto endpoint = scan.settings.find_custom_api_endpoint(scan.endpoint_id);
+    endpoint.thinking_budget_tokens = 2048;
+    scan.settings.upsert_custom_api_endpoint(endpoint);
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto read = scan.run();
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 3);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("Rate limits and request timeouts keep a scan retryable", "[content-routing][scanned-pdf]")
+{
+    const int status = GENERATE(408, 429);
+    CAPTURE(status);
+    ScanFixture scan(true);
+    scan.use_api_visual_model();
+    scan.server.respond = [&](const auto&) -> ChatCompletionTestServer::Reply {
+        return {status, R"({"error":{"message":"try again"}})"};
+    };
+    scan.run();
+    scan.run();
+    CHECK(scan.server.requests.size() == 2);
+}
+
+TEST_CASE("A scan without readable text is read again by another vision model", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("NO_TEXT"));
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    auto endpoint = scan.settings.find_custom_api_endpoint(scan.endpoint_id);
+    endpoint.model = "better-vision-model";
+    scan.settings.upsert_custom_api_endpoint(endpoint);
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto read = scan.run();
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 4);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("Scans waiting for a new folder follow the rules for saved scans", "[content-routing][scanned-pdf]")
+{
+    const std::string name = GENERATE("my_chosen_name.pdf", "", "guess");
+    const bool other_text_model = GENERATE(false, true);
+    CAPTURE(name, other_text_model);
+    ScanFixture scan(false);
+    TempDir destination;
+    scan.propose_new_folders(destination.path());
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    REQUIRE(scan.saved());
+    REQUIRE(scan.saved()->category == "Finance");
+    const bool guessed = name == "guess";
+    if (!guessed) scan.save(name);
+    if (other_text_model) scan.settings.set_openai_model("another-text-model");
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const bool named = name == "my_chosen_name.pdf";
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto result = scan.run();
+        INFO(result.result.error_message);
+        REQUIRE(result.result.status == AnalysisRunStatus::Completed);
+        CHECK(scan.server.requests.size() == (named ? 0 : 2));
+        REQUIRE(result.review.size() == 1);
+        CHECK(result.review.front().category == (guessed ? "Legal" : "Finance"));
+        CHECK(result.review.front().suggested_name == (named ? name : "privacy_policy.pdf"));
+        CHECK(result.review.front().target_folder_relative_path ==
+              (guessed ? "Legal/Data Protection" : "Finance/Receipts"));
+        REQUIRE(scan.saved());
+        CHECK(scan.saved()->category == (guessed ? "Legal" : "Finance"));
+        CHECK(scan.saved()->suggested_name == (named ? name : "privacy_policy.pdf"));
+    }
+}
+
+TEST_CASE("Rename-only runs never erase the saved category of a scan", "[content-routing][scanned-pdf]")
+{
+    const bool folder_tree = GENERATE(false, true);
+    CAPTURE(folder_tree);
+    ScanFixture scan(true);
+    TempDir destination;
+    if (folder_tree) scan.propose_new_folders(destination.path());
+    scan.save({});
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto result = scan.run();
+    INFO(result.result.error_message);
+    REQUIRE(result.result.status == AnalysisRunStatus::Completed);
+    REQUIRE(result.review.size() == 1);
+    REQUIRE(scan.saved());
+    CHECK(scan.saved()->category == "Finance");
+    CHECK(scan.saved()->suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("Stopping on a scan still categorizes the documents that were read", "[content-routing][scanned-pdf]")
+{
+    const bool with_image = GENERATE(false, true);
+    CAPTURE(with_image);
+    ScanFixture scan(false);
+    scan.save({}); // Rows saved later are analyzed first.
+    const std::vector<std::string> notes{"note0.txt", "note1.txt", "note2.txt"};
+    for (const auto& note : notes) {
+        std::ofstream(scan.source.path() / note) << "Customer privacy requirements of " << note;
+        scan.save({}, note);
+    }
+    if (with_image) {
+        QImage image(16, 16, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        REQUIRE(image.save(QString::fromStdString((scan.source.path() / "picture.png").string())));
+    }
+    scan.settings.set_analyze_images_by_content(true);
+    scan.use_api_visual_model();
+    std::atomic<bool>* stop = nullptr;
+    scan.configure = [&](AnalysisWorkflowContext& context) { stop = &context.stop_analysis; };
+    scan.server.respond = [&](const auto&) -> std::optional<ChatCompletionTestServer::Reply> {
+        if (!scan.reported("[DOC] Reading scanned page")) {
+            return ChatCompletionTestServer::answer(QStringLiteral("A red picture."));
+        }
+        stop->store(true);
+        return std::nullopt;
+    };
+    const auto stopped = scan.run();
+    INFO(stopped.result.error_message);
+    REQUIRE(scan.summaries > 0);
+    REQUIRE(scan.saved());
+    CHECK(scan.saved()->category == "Finance");
+    int refreshed = 0;
+    for (const auto& note : notes) {
+        CAPTURE(note);
+        REQUIRE(scan.saved(note));
+        CHECK_FALSE(scan.saved(note)->category.empty());
+        refreshed += scan.saved(note)->category == "Legal";
+    }
+    CHECK(refreshed == scan.summaries);
+}
+
+TEST_CASE("Pages are uploaded again only after a refusing text model changes", "[content-routing][scanned-pdf]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto working = scan.summarize;
+    scan.summarize = []() -> std::string { throw RejectedRequestError("Client Error: Remote LLM returned HTTP 400"); };
+    for (int pass = 0; pass < 3; ++pass) {
+        REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+        CHECK(scan.server.requests.size() == 2);
+    }
+
+    scan.settings.set_openai_api_key("another-key");
+    scan.summarize = working;
+    const auto read = scan.run();
+    REQUIRE(read.result.status == AnalysisRunStatus::Completed);
+    CHECK(scan.server.requests.size() == 4);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("Saving the review confirms a category guessed from a scan's filename", "[content-routing][scanned-pdf]")
+{
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    const bool offer_renames = GENERATE(false, true);
+    CAPTURE(offer_renames);
+    ScanFixture scan(false);
+    scan.settings.set_offer_rename_documents(offer_renames);
+    scan.categorize_by_evidence();
+    const auto guessed = scan.run();
+    REQUIRE(guessed.review.size() == 1);
+    REQUIRE(guessed.review.front().category == "Finance");
+    {
+        TempDir undo;
+        CategorizationDialog dialog(scan.database.get(), true, undo.path().string(), CategoryLanguage::English);
+        dialog.test_set_entries(guessed.review);
+        dialog.close();
+    }
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    REQUIRE(scan.run().result.status == AnalysisRunStatus::Completed);
+    REQUIRE(scan.saved());
+    CHECK(scan.saved()->category == "Finance");
+}
+#endif
 
 TEST_CASE("Numbered folder allocation stays within exhausted ranges", "[content-routing]")
 {

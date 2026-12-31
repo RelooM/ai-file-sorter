@@ -89,6 +89,11 @@
             <translation>[DOC] Анализ %1</translation>
         </message>
         <message>
+            <location filename="../../lib/AnalysisCoordinator.cpp" line="1801"></location>
+            <source>[DOC] Reading scanned page %1 of %2 with the image model</source>
+            <translation>[DOC] Чтение отсканированной страницы %1 из %2 с помощью модели изображений</translation>
+        </message>
+        <message>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2106"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2173"></location>
             <location filename="../../lib/AnalysisCoordinator.cpp" line="2243"></location>

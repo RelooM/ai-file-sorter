@@ -6,8 +6,19 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 
 class ILLMClient;
+class QImage;
+
+/** @brief Failure reason for a document without extractable text; reasons that are always retryable start with it. */
+inline constexpr std::string_view kNoExtractableTextReason = "No extractable text";
+/** @brief Failure reason when the page reader found nothing; retryable with another reader. */
+inline constexpr std::string_view kNoReadableTextReason = "No readable text found on the scanned pages";
+/** @brief Start of the failure reason when the page reader refused a page; retryable with another reader. */
+inline constexpr std::string_view kPagesRejectedReason = "The image model could not read the scanned pages";
+/** @brief Start of the failure reason when the text model refused the pages' text; retryable with another text model. */
+inline constexpr std::string_view kSummaryRejectedReason = "The text model could not summarize the scanned pages";
 
 inline constexpr std::size_t kDefaultDocumentAnalyzerMaxCharacters = 8000;
 inline constexpr std::size_t kDefaultDocumentAnalyzerMaxFilenameWords = kDefaultFilenameWords;
@@ -58,6 +69,12 @@ public:
         int max_tokens = kDefaultDocumentAnalyzerMaxTokens;
         /** @brief Optional cooperative cancellation check between extraction/chunk steps. */
         std::function<bool()> should_stop;
+        /**
+         * @brief Optional reader for scanned PDF pages; empty disables transcription.
+         *
+         * Receives a rendered page, its 1-based number and the page count, and returns the page text.
+         */
+        std::function<std::string(const QImage& page, int number, int total)> transcribe_page;
     };
 
     /**
@@ -90,9 +107,35 @@ public:
      * @return Creation date formatted as YYYY-MM when available.
      */
     static std::optional<std::string> extract_creation_date(const std::filesystem::path& path);
+    /** @brief Returns true for a PDF in a build that can render its pages. */
+    static bool can_transcribe(const std::filesystem::path& path);
+    /** @brief Returns true for a PDF without embedded text whose pages this build can render. */
+    bool is_scan(const std::filesystem::path& path) const;
+    /**
+     * @brief Text to record for a failed scan, naming the model whose settings decide about a retry.
+     * @param reason Failure reason.
+     * @param reader_id Identity of the page reader and its settings; empty when there was none.
+     * @param text_model_id Identity of the text model and its settings.
+     */
+    static std::string scan_failure_record(const std::string& reason, const std::string& reader_id,
+                                           const std::string& text_model_id = {});
+    /**
+     * @brief Returns true if a recorded failure may succeed with the current page reader.
+     *
+     * Unread scans and temporary failures always qualify. Pages that were refused or had no
+     * readable text qualify only when the recorded reader differs from the current one, and
+     * text that was refused only when the recorded text model differs.
+     * @param path Document that failed.
+     * @param record Recorded failure, from scan_failure_record().
+     * @param reader_id Identity of the current page reader; empty when there is none.
+     * @param text_model_id Identity of the current text model and its settings.
+     */
+    static bool can_retry_by_transcription(const std::filesystem::path& path, const std::string& record,
+                                           const std::string& reader_id, const std::string& text_model_id = {});
 
 private:
     std::string extract_text(const std::filesystem::path& path) const;
+    std::string transcribe_scanned_pdf(const std::filesystem::path& path) const;
     std::string build_prompt(const std::string& excerpt,
                              const std::string& file_name, bool merging = false) const;
     std::string sanitize_filename(const std::string& value,

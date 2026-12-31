@@ -322,6 +322,8 @@ You can also use a vision-capable **OpenAI-compatible API connection**, includin
 
 For an API visual backend, AI File Sorter sends the image contents to that connection; the server must already have a vision model and any required projector loaded. No local GGUF or MMProj download is required in AI File Sorter. Requests use `/chat/completions` with an embedded PNG image, resized to at most 1536 pixels on its longest side with orientation applied and source metadata removed. A second, text-only request creates the filename from the description. Original file extensions and the configured filename word limit are preserved. API keys are optional for servers that do not require authentication. Each request waits for the connection's **Request timeout**; when that is **Default**, `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` applies (60 seconds if unset). A **Thinking budget** set on the connection applies to both requests.
 
+The same connection also reads **scanned PDFs**. When document-content analysis finds no embedded text in a PDF and the selected visual model is a vision-capable API connection, AI File Sorter renders the first 3 pages (grayscale, 2048 pixels on the longest side), asks that server to transcribe them, and then summarizes, categorizes and renames the document as usual. **This does not depend on picture-content analysis:** an API connection that was selected as the visual model earlier receives these pages even while picture analysis is turned off, and even when the text model is local. To keep scans on this computer, select a built-in or custom local visual model instead. Built-in and custom local visual models cannot read scans, and builds without PDFium cannot render them. The connection's **Thinking level** and **Thinking budget** apply to these requests; raise its **Request timeout** if pages time out.
+
 ### Required visual LLM files
 
 The **Select LLM** dialog includes an "Image analysis models" section with backend-specific downloads:
@@ -357,7 +359,7 @@ Document analysis uses the same selected LLM (local or remote) to extract text f
 ### Supported document formats
 
 - Plain text: `.txt`, `.md`, `.rtf`, `.csv`, `.tsv`, `.json`, `.xml`, `.yml`/`.yaml`, `.ini`/`.cfg`/`.conf`, `.log`, `.html`/`.htm`, `.tex`, `.rst`
-- PDF: `.pdf` (embedded PDFium by default for upstream builds; distro builds default to the `pdftotext` CLI fallback)
+- PDF: `.pdf` (embedded PDFium by default for upstream builds; distro builds default to the `pdftotext` CLI fallback). Scanned PDFs without embedded text need a vision-capable API connection as the visual model; see [Image analysis](#image-analysis-visual-llm).
 - Office/OpenOffice: `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp` (embedded libzip+pugixml in bundled builds; CLI fallback uses `unzip` if you build without vendored libs)
 - Legacy binary formats like `.doc`, `.xls`, `.ppt` are not currently supported.
 

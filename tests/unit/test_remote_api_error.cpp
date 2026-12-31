@@ -82,3 +82,24 @@ TEST_CASE("Remote API context limits request document chunking without masking o
     CHECK_THROWS_AS(RemoteApiError::throw_for_http_error("Provider", 429,
         R"({"error":{"message":"Input token count exceeds per-minute quota"}})", "", nullptr), BackoffError);
 }
+
+TEST_CASE("RemoteApiError separates refused requests from temporary failures", "[scanned-pdf]")
+{
+    const auto rejected = [](long status, const char* payload) {
+        try {
+            RemoteApiError::throw_for_http_error("Provider", status, payload, "", nullptr);
+        } catch (const RejectedRequestError&) {
+            return true;
+        } catch (const std::runtime_error&) {}
+        return false;
+    };
+    for (const long status : {400, 401, 403, 415, 422}) {
+        CAPTURE(status);
+        CHECK(rejected(status, R"({"error":{"message":"Not supported"}})"));
+    }
+    for (const long status : {402, 404, 408, 429, 500, 502, 503}) {
+        CAPTURE(status);
+        CHECK_FALSE(rejected(status, R"({"error":{"message":"Try again"}})"));
+    }
+    CHECK(rejected(500, R"({"error":{"message":"the reply reached max tokens while still thinking"}})"));
+}

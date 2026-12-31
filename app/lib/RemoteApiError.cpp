@@ -14,6 +14,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -103,6 +104,21 @@ bool is_input_budget_error(long http_code, const std::optional<Json::Value>& roo
     const auto code = root && (*root)["error"].isObject()
         ? string_field((*root)["error"], "code") : std::string();
     return indicates_token_limit(code, message);
+}
+
+/** @brief True when only a different request or connection setting can avoid the error. */
+bool is_rejected_request(long http_code, std::string message)
+{
+    // Topping up credit, loading the model or waiting can fix these without a change in the app.
+    constexpr std::array kTemporaryClientErrors{402L, 404L, 408L};
+    if (http_code < 500) {
+        return std::find(kTemporaryClientErrors.begin(), kTemporaryClientErrors.end(), http_code) ==
+            kTemporaryClientErrors.end();
+    }
+    // Some servers report a reply that was used up by thinking as a server error.
+    std::transform(message.begin(), message.end(), message.begin(),
+                   [](unsigned char ch) { return static_cast<char>(TextEncoding::ascii_lower(ch)); });
+    return message.find("max tokens") != std::string::npos && message.find("thinking") != std::string::npos;
 }
 
 std::string extract_error_status(const Json::Value& root)
@@ -291,6 +307,9 @@ std::string extract_error_message(std::string_view payload)
     oss << build_http_error_prefix(http_code) << ": " << provider << " returned HTTP " << http_code;
     if (!message.empty()) {
         oss << ": " << message;
+    }
+    if (is_rejected_request(http_code, message)) {
+        throw RejectedRequestError(oss.str());
     }
     throw std::runtime_error(oss.str());
 }

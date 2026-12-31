@@ -1,16 +1,22 @@
 #include "DocumentTextAnalyzer.hpp"
+#include "ChatCompletionTransport.hpp"
 #include "ContentAnalysisUnavailable.hpp"
 #include "ILLMClient.hpp"
 #include "LLMErrors.hpp"
+#include "PdfTestFixtures.hpp"
 #include "TestHelpers.hpp"
 
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QString>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <algorithm>
 #include <fstream>
 #include <functional>
+#include <utility>
 #include <vector>
 
 #if defined(AI_FILE_SORTER_USE_LIBZIP)
@@ -183,6 +189,194 @@ TEST_CASE("Document extraction limits never leave a partial UTF-8 code point", "
     REQUIRE(client.prompts.size() == 1);
     CHECK(input_evidence(client.prompts[0]) == "日");
 }
+
+#if defined(AI_FILE_SORTER_USE_PDFIUM)
+TEST_CASE("Scanned PDFs are read from their first three rendered pages", "[document-budget][scanned-pdf]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    const auto path = temp.path() / "scan.pdf";
+    PdfTestFixtures::write_scanned_pdf(path, 5);
+    std::vector<QImage> pages;
+    std::vector<std::pair<int, int>> numbers;
+    DocumentTextAnalyzer::Settings settings;
+    settings.transcribe_page = [&](const QImage& page, int number, int total) {
+        pages.push_back(page);
+        numbers.emplace_back(number, total);
+        return "  PAGE" + std::to_string(number) + "\n\nEVIDENCE ";
+    };
+    DocumentClient client;
+    const auto result = DocumentTextAnalyzer(settings).analyze(path, client);
+    CHECK(numbers == std::vector<std::pair<int, int>>{{1, 3}, {2, 3}, {3, 3}});
+    for (const auto& page : pages) {
+        CHECK(std::max(page.width(), page.height()) == 2048);
+        CHECK(page.width() < page.height());
+        CHECK(qGray(page.pixel(5, 5)) > 200);
+        const int bar = page.height() * PdfTestFixtures::kFirstBarCentre / PdfTestFixtures::kScanHeight;
+        CHECK(qGray(page.pixel(page.width() / 2, bar)) < 80);
+    }
+    REQUIRE(client.prompts.size() == 1);
+    CHECK(input_evidence(client.prompts[0]) == "PAGE1 EVIDENCE PAGE2 EVIDENCE PAGE3 EVIDENCE");
+    CHECK(result.suggested_name == "privacy_policy.pdf");
+}
+
+TEST_CASE("PDFs with embedded text are never rendered for transcription", "[document-budget][scanned-pdf]")
+{
+    TempDir temp;
+    const auto path = temp.path() / "letter.pdf";
+    PdfTestFixtures::write_text_pdf(path, "HEAD_EVIDENCE quarterly financial report");
+    int calls = 0;
+    DocumentTextAnalyzer::Settings settings;
+    settings.transcribe_page = [&](const QImage&, int, int) { ++calls; return std::string("UNWANTED"); };
+    DocumentClient client;
+    DocumentTextAnalyzer(settings).analyze(path, client);
+    CHECK(calls == 0);
+    REQUIRE(client.prompts.size() == 1);
+    CHECK(input_evidence(client.prompts[0]) == "HEAD_EVIDENCE quarterly financial report");
+}
+
+TEST_CASE("Scanned PDFs without a page reader keep the previous failure", "[document-budget][scanned-pdf]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    const auto path = temp.path() / "scan.pdf";
+    PdfTestFixtures::write_scanned_pdf(path, 1);
+    DocumentClient client;
+    try {
+        DocumentTextAnalyzer().analyze(path, client);
+        FAIL("Expected an unavailable document");
+    } catch (const ContentAnalysisUnavailable& ex) {
+        CHECK(std::string(ex.what()) == "No extractable text");
+    }
+    CHECK(client.prompts.empty());
+}
+
+TEST_CASE("Scanned PDF reading outcomes", "[document-budget][scanned-pdf]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    const auto path = temp.path() / "scan.pdf";
+    PdfTestFixtures::write_scanned_pdf(path, 3);
+    int calls = 0;
+    DocumentClient client;
+    DocumentTextAnalyzer::Settings settings;
+    const auto failure = [&](const std::filesystem::path& document) {
+        try {
+            DocumentTextAnalyzer(settings).analyze(document, client);
+        } catch (const ContentAnalysisUnavailable& ex) {
+            return std::string(ex.what());
+        }
+        return std::string("no failure");
+    };
+    SECTION("corrupt file") {
+        const auto broken = temp.path() / "broken.pdf";
+        std::ofstream(broken, std::ios::binary) << "not a PDF";
+        settings.transcribe_page = [&](const QImage&, int, int) { ++calls; return std::string("text"); };
+        CHECK(failure(broken) == "Scanned pages could not be rendered");
+        CHECK(calls == 0);
+    }
+    SECTION("no readable text") {
+        settings.transcribe_page = [&](const QImage&, int, int) { ++calls; return std::string(" \n "); };
+        CHECK(failure(path) == "No readable text found on the scanned pages");
+        CHECK(calls == 3);
+    }
+    SECTION("cancelled") {
+        settings.transcribe_page = [&](const QImage&, int, int) -> std::string {
+            ++calls;
+            throw ChatCompletionCancelled();
+        };
+        CHECK_THROWS_AS(DocumentTextAnalyzer(settings).analyze(path, client), ChatCompletionCancelled);
+        CHECK(calls == 1);
+    }
+    SECTION("first request fails") {
+        settings.transcribe_page = [&](const QImage&, int, int) -> std::string {
+            ++calls;
+            throw std::runtime_error("server offline");
+        };
+        CHECK(failure(path) == "No extractable text; reading the scanned pages failed: server offline");
+        CHECK(calls == 1);
+    }
+    SECTION("first request is refused") {
+        settings.transcribe_page = [&](const QImage&, int, int) -> std::string {
+            ++calls;
+            if (calls == 1) throw RejectedRequestError("HTTP 400");
+            throw PromptBudgetError("HTTP 413");
+        };
+        CHECK(failure(path) == "The image model could not read the scanned pages: HTTP 400");
+        CHECK(failure(path) == "The image model could not read the scanned pages: HTTP 413");
+        CHECK(calls == 2);
+    }
+    SECTION("text model fails") {
+        settings.transcribe_page = [&](const QImage&, int, int) { return std::string("PAGE"); };
+        client.after_completion = [] { throw std::runtime_error("server offline"); };
+        CHECK(failure(path) == "No extractable text; summarizing the scanned pages failed: server offline");
+    }
+    SECTION("text model refuses the pages") {
+        settings.transcribe_page = [&](const QImage&, int, int) { return std::string("PAGE"); };
+        client.after_completion = [] { throw RejectedRequestError("HTTP 400"); };
+        CHECK(failure(path) == "The text model could not summarize the scanned pages: HTTP 400");
+    }
+    SECTION("text model fails for embedded text") {
+        const auto letter = temp.path() / "letter.pdf";
+        PdfTestFixtures::write_text_pdf(letter, "HEAD_EVIDENCE quarterly report");
+        settings.transcribe_page = [&](const QImage&, int, int) { return std::string("PAGE"); };
+        client.after_completion = [] { throw std::runtime_error("server offline"); };
+        CHECK_THROWS_WITH(failure(letter), "server offline");
+    }
+    SECTION("stopped while summarizing") {
+        bool stop = false;
+        settings.should_stop = [&] { return stop; };
+        settings.transcribe_page = [&](const QImage&, int, int) { return std::string("PAGE"); };
+        client.after_completion = [&] { stop = true; };
+        CHECK_THROWS_WITH(failure(path), "Document analysis cancelled.");
+    }
+    SECTION("later request fails") {
+        settings.transcribe_page = [&](const QImage&, int number, int) -> std::string {
+            ++calls;
+            if (number > 1) throw std::runtime_error("server offline");
+            return "FIRST_PAGE";
+        };
+        CHECK(failure(path) == "no failure");
+        CHECK(calls == 2);
+        REQUIRE(client.prompts.size() == 1);
+        CHECK(input_evidence(client.prompts[0]) == "FIRST_PAGE");
+    }
+    SECTION("text only on a later page") {
+        settings.transcribe_page = [&](const QImage&, int number, int) {
+            return number == 2 ? std::string("SECOND_PAGE") : std::string();
+        };
+        CHECK(failure(path) == "no failure");
+        REQUIRE(client.prompts.size() == 1);
+        CHECK(input_evidence(client.prompts[0]) == "SECOND_PAGE");
+    }
+    SECTION("enough text stops early") {
+        settings.max_characters = 8;
+        settings.transcribe_page = [&](const QImage&, int, int) { ++calls; return std::string("ABCDEFGH"); };
+        CHECK(failure(path) == "no failure");
+        CHECK(calls == 1);
+    }
+}
+
+TEST_CASE("Recorded scan failures are retried when the page reader can change the outcome", "[document-budget][scanned-pdf]")
+{
+    const auto retry = [](const char* file, const std::string& record, const std::string& reader) {
+        return DocumentTextAnalyzer::can_retry_by_transcription(file, record, reader);
+    };
+    const std::string unread(kNoExtractableTextReason);
+    CHECK(retry("scan.pdf", unread, "a"));
+    CHECK(retry("SCAN.PDF", DocumentTextAnalyzer::scan_failure_record(unread + "; offline", "a"), "a"));
+    CHECK_FALSE(retry("scan.pdf", unread, ""));
+    CHECK_FALSE(retry("notes.txt", unread, "a"));
+    for (const auto reason : {kNoReadableTextReason, kPagesRejectedReason}) {
+        const auto record = DocumentTextAnalyzer::scan_failure_record(std::string(reason), "a");
+        CHECK_FALSE(retry("scan.pdf", record, "a"));
+        CHECK_FALSE(retry("scan.pdf", record, ""));
+        CHECK(retry("scan.pdf", record, "b"));
+        CHECK(retry("scan.pdf", std::string(reason), "a")); // Recorded before readers were named.
+    }
+    CHECK_FALSE(retry("scan.pdf", "Scanned pages could not be rendered", "a"));
+}
+#endif
 
 #if defined(AI_FILE_SORTER_USE_LIBZIP)
 TEST_CASE("Office XML extraction reaches text beyond large formatting definitions", "[document-budget][document-xml]")

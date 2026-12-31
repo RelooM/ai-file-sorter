@@ -89,6 +89,45 @@ Document analysis extracts up to 8,000 bytes of useful UTF-8 text by default.
 Office XML is streamed past style definitions before applying that text limit;
 raw XML scanning is separately bounded at 64 MiB. Text is kept on UTF-8 boundaries.
 
+A PDF without embedded text is treated as a scan when the visual model is a
+vision-capable API connection and the build includes PDFium. Its first 3 pages are
+rendered in grayscale at 2048 pixels on the longest side and transcribed one
+request at a time, stopping once the text limit is reached. If a later page fails,
+the text already read is used. Without that connection the document reports
+`No extractable text`.
+
+These pages are sent whenever such a connection is selected as the visual model,
+even while picture analysis is turned off.
+
+When a scan is tried again depends on why it failed:
+
+- **No extractable text**: the scan was never read, or a temporary error occurred
+  while reading the pages or summarizing their text (network, timeout, or HTTP 402,
+  404, 408, 429 or 5xx). It is tried again on every run that has a vision-capable
+  API connection.
+- **Page refused or no readable text**: the server rejected the request (any other
+  HTTP 4xx), the reply was used up by thinking or empty, or the pages had no
+  readable text. It is tried again only after the visual model's URL, model, API
+  key, **Thinking level** or **Thinking budget** changes. Changes made only on the
+  server are not noticed; clear the categorization cache to try again.
+- **Text model refused the pages' text**: the text model rejected the request (any
+  other HTTP 4xx), or its reply was used up by thinking or empty. The pages are sent
+  again only after the text model or its URL, API key, **Thinking level** or
+  **Thinking budget** changes.
+- **Pages cannot be rendered**: it is not tried again until the file or the text
+  analysis settings change.
+
+A failed scan is listed under its own name, which does not count as renamed. If
+you saved both a category and a name for it, it is not tried again. A saved category
+is replaced only if the app guessed it from the filename after the scan failed and
+the review was not saved since; otherwise only a new name is suggested. This also
+holds after the text model changes and for files waiting for a new folder. Categories
+saved by versions that did not mark such guesses are kept as well. Rename-only
+mode never changes the category of a scan.
+
+Stopping while a scan is being read leaves that scan as it was. Files that
+were finished earlier in the run are still categorized.
+
 When a file's content is analyzed again, its saved category stays in place until a
 new one is stored. If categorization fails or is stopped, the old category is kept
 and the next run tries again. Runs that suggest only names, or no names, keep the

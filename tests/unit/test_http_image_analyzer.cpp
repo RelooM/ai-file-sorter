@@ -240,6 +240,60 @@ TEST_CASE("HTTP vision applies the connection's thinking level to both requests"
     }
 }
 
+TEST_CASE("HTTP vision transcribes a rendered page in one request at its own size", "[http-vision][transcription]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    const auto [level, budget, max_tokens] = GENERATE(table<std::string, int, int>({
+        {"", 0, 2048}, {"none", 2048, 2048}, {"", 2048, 4096}}));
+    endpoint.thinking_level = level;
+    endpoint.thinking_budget_tokens = budget;
+    HttpImageAnalyzer analyzer(endpoint);
+    server.respond = [](const auto&) {
+        return ChatCompletionTestServer::answer(QStringLiteral("Invoice 2041\nTotal 99 EUR"));
+    };
+    QImage page(1448, 2048, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    CHECK(server.run([&] { return analyzer.transcribe_page(page); }) == "Invoice 2041\nTotal 99 EUR");
+    REQUIRE(server.requests.size() == 1);
+    CHECK(server.requests[0].json.value("max_tokens").toInt() == max_tokens);
+    const auto content = server.requests[0].json.value("messages").toArray()[0].toObject().value("content").toArray();
+    REQUIRE(content.size() == 2);
+    CHECK(content[0].toObject().value("text").toString().contains(QStringLiteral("NO_TEXT")));
+    const auto data = content[1].toObject().value("image_url").toObject().value("url").toString();
+    const auto prefix = QStringLiteral("data:image/png;base64,");
+    REQUIRE(data.startsWith(prefix));
+    const auto sent = QImage::fromData(QByteArray::fromBase64(data.mid(prefix.size()).toLatin1()));
+    CHECK(sent.size() == page.size());
+}
+
+TEST_CASE("HTTP vision reports a page without readable text as empty", "[http-vision][transcription]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    const auto reply = GENERATE(std::string("NO_TEXT"), std::string("`no_text`."), std::string("..."));
+    server.respond = [&](const auto&) { return ChatCompletionTestServer::answer(QString::fromStdString(reply)); };
+    HttpImageAnalyzer analyzer(connection(server));
+    QImage page(64, 64, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    CHECK(server.run([&] { return analyzer.transcribe_page(page); }).empty());
+    CHECK(server.requests.size() == 1);
+}
+
+TEST_CASE("HTTP vision does not upload a page after cancellation", "[http-vision][transcription]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    ImageAnalyzerSettings settings;
+    settings.should_cancel = [] { return true; };
+    HttpImageAnalyzer analyzer(connection(server), settings);
+    QImage page(64, 64, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    CHECK_THROWS_AS(analyzer.transcribe_page(page), ChatCompletionCancelled);
+    CHECK(server.requests.empty());
+}
+
 TEST_CASE("API categorization sends the thinking budget without capping output", "[chat-transport][thinking-budget]")
 {
     QtAppContext qt;
