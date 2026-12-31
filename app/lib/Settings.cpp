@@ -554,6 +554,7 @@ void Settings::load_basic_settings(const std::function<bool(const char*, bool)>&
     set_image_filename_words(load_int("ImageFilenameWords", kDefaultFilenameWords, kMinimumFilenameWords));
     set_folder_words(load_int("FolderWords", kNoFolderWordLimit, kNoFolderWordLimit));
     set_subfolder_words(load_int("SubfolderWords", kNoFolderWordLimit, kNoFolderWordLimit));
+    set_max_scanned_folders(load_int("MaxScannedFolders", kDefaultScannedFolders, kMinimumScannedFolders));
     add_image_date_place_to_filename = load_bool("AddImageDatePlaceToFilename", false);
     add_audio_video_metadata_to_filename = load_bool("AddAudioVideoMetadataToFilename", true);
     add_image_date_to_category = load_bool("AddImageDateToCategory", false);
@@ -736,6 +737,7 @@ void Settings::save_core_settings()
     config.setValue(settings_section, "ImageFilenameWords", std::to_string(image_filename_words));
     config.setValue(settings_section, "FolderWords", std::to_string(folder_words));
     config.setValue(settings_section, "SubfolderWords", std::to_string(subfolder_words));
+    config.setValue(settings_section, "MaxScannedFolders", std::to_string(max_scanned_folders));
     set_bool_setting(config, settings_section, "AddImageDatePlaceToFilename", add_image_date_place_to_filename);
     set_bool_setting(config, settings_section, "AddAudioVideoMetadataToFilename", add_audio_video_metadata_to_filename);
     set_bool_setting(config, settings_section, "AddImageDateToCategory", add_image_date_to_category);
@@ -947,6 +949,16 @@ int Settings::get_subfolder_words() const
 void Settings::set_subfolder_words(int words)
 {
     subfolder_words = clamp_folder_words(words);
+}
+
+int Settings::get_max_scanned_folders() const
+{
+    return max_scanned_folders;
+}
+
+void Settings::set_max_scanned_folders(int folders)
+{
+    max_scanned_folders = clamp_scanned_folders(folders);
 }
 
 int Settings::get_document_filename_words() const

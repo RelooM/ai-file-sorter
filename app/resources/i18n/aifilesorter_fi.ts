@@ -3865,6 +3865,14 @@ Päivitä jatkaaksesi. Jos päätät lopettaa, sovellus sulkeutuu.</translation>
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Määritä uusien kansioiden nimien sanojen enimmäismäärä. Olemassa olevat kansiot, sisäänrakennetut pääluokat, luokkaluetteloidesi nimet ja tallennetut nimet pysyvät ennallaan. Numeroita, numeroita sisältäviä sanoja ja lisättyjä päivämääriä ei lasketa.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Luettavien kansioiden enimmäismäärä</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Koskee lajittelua, jossa on valittu ”Käytä olemassa olevaa kansiorakennetta”. Rajan ylittävät kansiot ohitetaan syvimmistä alkaen. Suuremmat arvot hidastavat jokaisen uuden tiedoston käsittelyä.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

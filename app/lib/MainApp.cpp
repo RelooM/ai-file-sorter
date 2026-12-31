@@ -2263,8 +2263,8 @@ void MainApp::update_folder_structure_plugin_status(const QString& directory)
     }
 
     try {
-        const auto catalog =
-            FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(to_utf8(normalized_destination)));
+        const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(to_utf8(normalized_destination)),
+            FolderTreeCatalog::kDefaultMaxDepth, settings.get_max_scanned_folders());
         const auto inferred_profile =
             FolderStructurePattern::infer_profile(catalog, plugin_profiles);
         if (inferred_profile.matched_plugin_profile_ids.empty()) {
@@ -2727,8 +2727,8 @@ bool MainApp::should_offer_johnny_decimal_plugin_for_root(const QString& root) c
         return false;
     }
 
-    const auto catalog =
-        FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(to_utf8(normalized_root)));
+    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(to_utf8(normalized_root)),
+        FolderTreeCatalog::kDefaultMaxDepth, settings.get_max_scanned_folders());
     const auto profile = FolderStructurePattern::infer_profile(catalog);
     return profile.has_johnny_decimal_like_ranges;
 }
@@ -4231,6 +4231,7 @@ void MainApp::show_results_dialog(const std::vector<CategorizedFile>& results)
                                                                        this,
                                                                        &user_learning_store_,
                                                                        &review_history_store_);
+        categorization_dialog->set_max_scanned_folders(settings.get_max_scanned_folders());
         categorization_dialog->show_results(results,
                                             get_destination_folder_path(),
                                             settings.get_include_subdirectories(),

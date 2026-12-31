@@ -2152,6 +2152,53 @@ TEST_CASE("HeadlessAnalysisCommand recursive Rename changes files and leaves fol
     CHECK(apply.value(QStringLiteral("movedCount")).toInt() == 0);
 }
 
+TEST_CASE("HeadlessReviewApplyService saves routes against the configured folder limit", "[folder-scan-limit]")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QTemporaryDir config_root;
+    REQUIRE(config_root.isValid());
+    ScopedEnvironmentVariable config_env("AI_FILE_SORTER_CONFIG_DIR", config_root.path().toUtf8());
+
+    const std::filesystem::path target =
+        std::filesystem::path(dir.filePath(QStringLiteral("target")).toStdString());
+    REQUIRE(QDir().mkpath(QString::fromStdString(Utils::path_to_utf8(target))));
+    for (int i = 0; i < 101; ++i) std::filesystem::create_directory(target / ("Folder " + std::to_string(i)));
+    make_file_at(target / "scan.txt");
+    const std::string base = normalized_path_key(target);
+
+    CategorizedFile entry;
+    entry.file_path = base;
+    entry.file_name = "scan.txt";
+    entry.type = FileType::File;
+    entry.category = "Documents";
+    entry.subcategory = "Invoices";
+    entry.folder_tree_mode = true;
+    entry.target_folder_relative_path = "Documents/Invoices";
+    entry.target_folder_suggested_new = true;
+    entry.folder_tree_allow_new_folders = true;
+    entry.rename_only = true;
+    entry.suggested_name = "invoice.txt";
+
+    Settings settings;
+    DatabaseManager db(settings.get_config_dir());
+    LocalFsProvider storage_provider;
+    HeadlessReviewApplyService service(&db, storage_provider, nullptr);
+    HeadlessReviewApplyService::Options options;
+    options.base_dir = base;
+    options.undo_dir = Utils::path_to_utf8(std::filesystem::path(dir.path().toStdString()) / "undo");
+    options.apply_changes = true;
+    options.apply_suggested_names = true;
+    options.max_scanned_folders = 100;
+
+    REQUIRE(service.apply({entry}, options).renamed_count == 1);
+    const auto fingerprint = FolderTreeCatalog::Catalog::scan(
+        Utils::utf8_to_path(base), FolderTreeCatalog::kDefaultMaxDepth, 100).fingerprint();
+    const auto resolved = db.resolve_category_for_language("Documents", "Invoices", CategoryLanguage::English);
+    CHECK(db.get_folder_tree_routing("invoice.txt", FileType::File, base, base, fingerprint, true,
+                                     resolved.category, resolved.subcategory).has_value());
+}
+
 TEST_CASE("HeadlessReviewApplyService tags proposed folder-tree routes with the category language",
           "[folder-language]")
 {

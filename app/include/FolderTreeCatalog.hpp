@@ -1,5 +1,7 @@
 #pragma once
 
+#include "FolderScanLimit.hpp"
+
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -97,12 +99,13 @@ public:
      * @brief Builds a catalog by recursively scanning existing folders below a root.
      * @param root Sorting root whose child folders are valid existing targets.
      * @param max_depth Maximum folder depth to include, relative to root.
-     * @param max_entries Maximum number of folder entries to retain.
+     * @param max_entries Maximum number of folder entries to retain; the deepest folders are left out first.
+     *        Folder routing passes the user's configured limit.
      * @return Catalog of relative folder paths.
      */
     static Catalog scan(const std::filesystem::path& root,
                         int max_depth = kDefaultMaxDepth,
-                        std::size_t max_entries = 500);
+                        std::size_t max_entries = kDefaultScannedFolders);
 
     /**
      * @brief Construct an empty catalog.
@@ -120,6 +123,12 @@ public:
      * @return Existing folder entries.
      */
     const std::vector<Entry>& entries() const { return entries_; }
+
+    /**
+     * @brief Return whether a scan left folders out because it reached its entry limit.
+     * @return True when the destination holds more folders than the catalog.
+     */
+    bool truncated() const { return truncated_; }
 
     /**
      * @brief Build a stable fingerprint for the catalog contents.
@@ -153,6 +162,7 @@ public:
 
 private:
     std::vector<Entry> entries_;
+    bool truncated_{false};
 };
 
 /**

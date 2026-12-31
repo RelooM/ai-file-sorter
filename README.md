@@ -248,6 +248,15 @@ Existing-folder sorting supports destination folders up to eight levels below
 the selected destination root. If the app finds a deeper folder, select a more
 specific destination root or reorganize the indicated branch before starting.
 
+The app reads up to 5000 destination folders, level by level. Change this with
+**Maximum folders to read** in **Sorting rules...** (100 to 20000). If the
+destination holds more, the deepest folders are left out and the analysis says so.
+Folders that were left out are not offered for new files. A higher limit makes each
+new file slower, because the folders are read for every file and the model compares
+them in groups of at most 128, so more folders mean more model requests. Asking for
+a new folder sends the whole list at once, which a model with a small context window
+may not accept.
+
 ### Folder structures and plugins
 
 Use **Create folder structure...** to preview and create an available starter

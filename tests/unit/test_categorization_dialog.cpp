@@ -1532,6 +1532,31 @@ TEST_CASE("CategorizationDialog tags accepted proposals with the category langua
     CHECK(record->folder_language == "German");
 }
 
+TEST_CASE("CategorizationDialog saves routes against the configured folder limit", "[folder-scan-limit]") {
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    QtAppContext qt_context;
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    DatabaseManager database(config_dir.path().string());
+
+    TempDir temp_dir;
+    const std::filesystem::path base = temp_dir.path();
+    const std::string base_text = Utils::path_to_utf8(base);
+    for (int i = 0; i < 101; ++i) std::filesystem::create_directory(base / ("Folder " + std::to_string(i)));
+    std::ofstream(base / "earth_space.jpg").put('x');
+    const auto fingerprint = FolderTreeCatalog::Catalog::scan(base, FolderTreeCatalog::kDefaultMaxDepth, 100)
+        .fingerprint();
+
+    TempDir undo_dir;
+    CategorizationDialog dialog(&database, true, undo_dir.path().string(), CategoryLanguage::German);
+    dialog.set_max_scanned_folders(100);
+    dialog.test_set_entries({suggested_folder_tree_file(base, "earth_space.jpg")});
+    dialog.close();
+
+    CHECK(database.get_folder_tree_routing("earth_space.jpg", FileType::File, base_text, base_text,
+        fingerprint, true, "40-49 Media", "41 Photos").has_value());
+}
+
 TEST_CASE("CategorizationDialog keeps the recorded language of an unchanged saved proposal", "[folder-language]") {
     EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
     QtAppContext qt_context;

@@ -989,7 +989,8 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
                 folder_tree_allow_new_folders_;
         };
     const auto folder_tree_catalog = (folder_tree_mode_ && !base_dir_.empty())
-        ? FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(base_dir_))
+        ? FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(base_dir_),
+              FolderTreeCatalog::kDefaultMaxDepth, max_scanned_folders_)
         : FolderTreeCatalog::Catalog{};
     const std::string folder_tree_fingerprint = folder_tree_catalog.fingerprint();
     auto persist_folder_tree_route =
@@ -1858,7 +1859,8 @@ void CategorizationDialog::handle_selected_row(int row_index,
                 suggested_name,
                 false,
                 rename_applied);
-            const auto updated_catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(base_dir));
+            const auto updated_catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(base_dir),
+                FolderTreeCatalog::kDefaultMaxDepth, max_scanned_folders_);
             const auto best_existing =
                 FolderTreeCatalog::best_semantic_match(updated_catalog,
                                                        resolved.category,

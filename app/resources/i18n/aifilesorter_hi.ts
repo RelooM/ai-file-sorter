@@ -3867,6 +3867,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>नए फ़ोल्डर नामों में शब्दों की अधिकतम संख्या तय करें। मौजूदा फ़ोल्डर, अंतर्निहित मुख्य श्रेणियाँ, आपकी श्रेणी सूचियों के नाम और सहेजे गए नाम नहीं बदलते। संख्याएँ, अंकों वाले शब्द और जोड़ी गई तारीखें नहीं गिनी जातीं।</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>पढ़े जाने वाले फ़ोल्डरों की अधिकतम संख्या</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>“मौजूदा फ़ोल्डर संरचना का उपयोग करें” वाली छँटाई पर लागू होता है। इस सीमा से अधिक फ़ोल्डर अनदेखे कर दिए जाते हैं, सबसे गहरे फ़ोल्डरों से शुरू करके। अधिक मान होने पर हर नई फ़ाइल में अधिक समय लगता है।</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

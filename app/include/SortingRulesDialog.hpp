@@ -7,17 +7,18 @@ class QEvent;
 class QGroupBox;
 class QLabel;
 class QSlider;
+class QSpinBox;
 class QShowEvent;
 class Settings;
 
-/** @brief Hosts sorting controls and independent filename and new-folder word limits. */
+/** @brief Hosts sorting controls, filename and new-folder word limits, and the folder reading limit. */
 class SortingRulesDialog final : public QDialog {
     Q_DECLARE_TR_FUNCTIONS(SortingRulesDialog)
 
 public:
     /**
      * @brief Creates a persistent dialog backed by the application's settings.
-     * @param settings Settings updated by the word-limit sliders.
+     * @param settings Settings updated by the limit controls.
      * @param parent Owning main window.
      */
     explicit SortingRulesDialog(Settings& settings, QWidget* parent = nullptr);
@@ -35,13 +36,13 @@ protected:
      */
     void changeEvent(QEvent* event) override;
     /**
-     * @brief Synchronizes sliders after settings have been loaded or changed externally.
+     * @brief Synchronizes limit controls after settings have been loaded or changed externally.
      * @param event Dialog show event.
      */
     void showEvent(QShowEvent* event) override;
 
 private:
-    /** @brief Updates translated labels and accessible slider names. */
+    /** @brief Updates translated labels and accessible control names. */
     void retranslate();
 
     Settings& settings_;
@@ -60,4 +61,6 @@ private:
     QLabel* subfolder_value_{nullptr};
     QSlider* folder_slider_{nullptr};
     QSlider* subfolder_slider_{nullptr};
+    QLabel* scan_limit_label_{nullptr};
+    QSpinBox* scan_limit_spin_{nullptr};
 };

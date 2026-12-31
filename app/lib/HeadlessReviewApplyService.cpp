@@ -267,7 +267,8 @@ void persist_folder_tree_route(DatabaseManager& db_manager,
                                bool target_exists,
                                bool target_suggested_new,
                                const DatabaseManager::ResolvedCategory& resolved,
-                               CategoryLanguage category_language)
+                               CategoryLanguage category_language,
+                               int max_scanned_folders)
 {
     if (destination_root.empty() || target_folder.empty() ||
         resolved.category.empty() || resolved.subcategory.empty()) {
@@ -279,7 +280,8 @@ void persist_folder_tree_route(DatabaseManager& db_manager,
         return;
     }
 
-    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(destination_root));
+    const auto catalog = FolderTreeCatalog::Catalog::scan(Utils::utf8_to_path(destination_root),
+        FolderTreeCatalog::kDefaultMaxDepth, max_scanned_folders);
     const auto best_existing =
         FolderTreeCatalog::best_semantic_match(catalog, resolved.category, resolved.subcategory);
 
@@ -476,7 +478,8 @@ void HeadlessReviewApplyService::apply_entry(const CategorizedFile& entry,
                                           entry.target_folder_exists,
                                           entry.target_folder_suggested_new,
                                           resolved,
-                                          options.category_language);
+                                          options.category_language,
+                                          options.max_scanned_folders);
             }
         }
         result.entries.push_back(std::move(entry_result));
@@ -603,7 +606,8 @@ void HeadlessReviewApplyService::apply_entry(const CategorizedFile& entry,
                                       true,
                                       false,
                                       resolved,
-                                      options.category_language);
+                                      options.category_language,
+                                      options.max_scanned_folders);
         }
         result.entries.push_back(std::move(entry_result));
         return;

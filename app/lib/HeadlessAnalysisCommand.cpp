@@ -379,6 +379,7 @@ HeadlessReviewApplyService::Options preview_apply_options(
     apply_options.move_categorized_entries = operation_moves_categorized_entries(options.operation);
     apply_options.allow_new_folder_targets = host.suggest_new_folders();
     apply_options.category_language = host.category_language();
+    apply_options.max_scanned_folders = host.max_scanned_folders();
     apply_options.apply_changes = false;
     return apply_options;
 }
@@ -651,6 +652,7 @@ int run_review_apply_plan(const HeadlessAnalysisCommand::Options& options,
                                              Logger::get_logger("core_logger"),
                                              &history_store);
     HeadlessReviewApplyService::Options apply_options = plan.apply_options;
+    apply_options.max_scanned_folders = settings.get_max_scanned_folders();
     apply_options.apply_changes = true;
     const auto apply_result = apply_service.apply(plan.entries, apply_options);
     return finish_review_apply_run(status_options,
@@ -975,6 +977,7 @@ int HeadlessAnalysisCommand::run(const Options& options,
         apply_options.move_categorized_entries = operation_moves_categorized_entries(options.operation);
         apply_options.allow_new_folder_targets = host.suggest_new_folders();
         apply_options.category_language = host.category_language();
+        apply_options.max_scanned_folders = host.max_scanned_folders();
         apply_options.apply_changes = should_apply_changes(options.apply_mode, host);
 
         HeadlessReviewApplyService apply_service(&host.db_manager(),

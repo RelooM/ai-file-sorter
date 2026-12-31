@@ -3865,6 +3865,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>设置新文件夹名称的最大词数。现有文件夹、内置主类别、类别列表中的名称和已保存的名称保持不变。数字、含数字的词和添加的日期不计入。</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>最多读取的文件夹数</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>适用于“使用现有文件夹结构”排序。超出此上限的文件夹会从层级最深的开始忽略。数值越高，处理每个新文件越慢。</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

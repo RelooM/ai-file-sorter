@@ -12,12 +12,14 @@
 #include <QShowEvent>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QSpinBox>
 #include <QVBoxLayout>
 
 namespace {
 constexpr int kDialogWidth = 650;
 constexpr int kDialogHeight = 640;
 constexpr int kMinimumDialogWidth = 440;
+constexpr int kScanLimitStep = 500;
 
 QSlider* make_word_slider(QWidget* parent, const QString& name, int value, int minimum, int maximum)
 {
@@ -95,6 +97,18 @@ SortingRulesDialog::SortingRulesDialog(Settings& settings, QWidget* parent)
     folder_form->addRow(folder_label_, make_slider_row(folder_slider_, folder_value_, folder_group_));
     folder_form->addRow(subfolder_label_, make_slider_row(subfolder_slider_, subfolder_value_, folder_group_));
     content_layout->addWidget(folder_group_);
+
+    auto* scan_form = new QFormLayout();
+    scan_form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    scan_limit_label_ = new QLabel(content);
+    scan_limit_spin_ = new QSpinBox(content);
+    scan_limit_spin_->setObjectName(QStringLiteral("maxScannedFoldersSpinBox"));
+    scan_limit_spin_->setRange(kMinimumScannedFolders, kMaximumScannedFolders);
+    scan_limit_spin_->setSingleStep(kScanLimitStep);
+    scan_limit_spin_->setValue(settings.get_max_scanned_folders());
+    scan_limit_label_->setBuddy(scan_limit_spin_);
+    scan_form->addRow(scan_limit_label_, scan_limit_spin_);
+    content_layout->addLayout(scan_form);
     content_layout->addStretch();
     scroll->setWidget(content);
     layout->addWidget(scroll);
@@ -119,6 +133,9 @@ SortingRulesDialog::SortingRulesDialog(Settings& settings, QWidget* parent)
         settings.set_subfolder_words(words);
         retranslate();
     });
+    connect(scan_limit_spin_, &QSpinBox::valueChanged, this, [&settings](int folders) {
+        settings.set_max_scanned_folders(folders);
+    });
     retranslate();
 }
 
@@ -141,10 +158,12 @@ void SortingRulesDialog::showEvent(QShowEvent* event)
     const QSignalBlocker document_blocker(document_slider_);
     const QSignalBlocker folder_blocker(folder_slider_);
     const QSignalBlocker subfolder_blocker(subfolder_slider_);
+    const QSignalBlocker scan_limit_blocker(scan_limit_spin_);
     image_slider_->setValue(settings_.get_image_filename_words());
     document_slider_->setValue(settings_.get_document_filename_words());
     folder_slider_->setValue(settings_.get_folder_words());
     subfolder_slider_->setValue(settings_.get_subfolder_words());
+    scan_limit_spin_->setValue(settings_.get_max_scanned_folders());
     retranslate();
     QDialog::showEvent(event);
 }
@@ -176,4 +195,6 @@ void SortingRulesDialog::retranslate()
     subfolder_slider_->setToolTip(folder_tooltip);
     folder_slider_->setAccessibleName(tr("Folder name word limit"));
     subfolder_slider_->setAccessibleName(tr("Subfolder name word limit"));
+    scan_limit_label_->setText(tr("Maximum folders to read"));
+    scan_limit_spin_->setToolTip(tr("Applies to \"Use existing folder structure\" sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower."));
 }

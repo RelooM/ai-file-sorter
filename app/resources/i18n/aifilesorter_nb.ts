@@ -3865,6 +3865,14 @@ Oppdater for å fortsette. Hvis du velger å avslutte, lukkes applikasjonen.</tr
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Angi det største antallet ord i nye mappenavn. Eksisterende mapper, innebygde hovedkategorier, navn fra kategorilistene dine og lagrede navn forblir uendret. Tall, ord med sifre og tilføyde datoer teller ikke.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Maksimalt antall mapper som leses</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Gjelder sortering med «Bruk eksisterende mappestruktur». Mapper utover denne grensen ignoreres, de dypeste først. Høyere verdier gjør hver ny fil tregere å behandle.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

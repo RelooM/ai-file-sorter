@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <iomanip>
 #include <initializer_list>
@@ -174,6 +175,24 @@ std::string routable_directory_path(const std::filesystem::path& root,
     if (!entry.is_directory(error) || error || is_hidden_directory(entry)) return {};
     const auto relative = relative_path_text(root, entry.path());
     return FolderTreeCatalog::validate_relative_folder_path(relative).valid ? relative : std::string{};
+}
+
+// Visible subfolders in a stable order. A folder that cannot be read yields what could be listed.
+std::vector<std::filesystem::directory_entry> visible_subdirectories(const std::filesystem::path& directory)
+{
+    std::vector<std::filesystem::directory_entry> children;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(
+        directory, std::filesystem::directory_options::skip_permission_denied, ec);
+    const std::filesystem::directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        std::error_code entry_error;
+        if (it->is_directory(entry_error) && !is_hidden_directory(*it)) {
+            children.push_back(*it);
+        }
+    }
+    std::sort(children.begin(), children.end());
+    return children;
 }
 
 std::optional<std::filesystem::path> allocation_parent_directory(const std::filesystem::path& root,
@@ -660,36 +679,32 @@ Catalog Catalog::scan(const std::filesystem::path& root,
     }
 
     const auto purposes = load_folder_purposes(root);
-    std::filesystem::recursive_directory_iterator it(
-        root,
-        std::filesystem::directory_options::skip_permission_denied,
-        ec);
-    const std::filesystem::recursive_directory_iterator end;
-    while (!ec && it != end && catalog.entries_.size() < max_entries) {
-        const auto current = *it;
-        if (!current.is_directory(ec) || ec || is_hidden_directory(current)) {
-            if (current.is_directory(ec)) {
-                it.disable_recursion_pending();
-            }
-            it.increment(ec);
-            continue;
-        }
-
-        const int depth = it.depth() + 1;
+    // Breadth-first, so reaching the limit leaves out the deepest folders, not whole later branches.
+    std::deque<std::pair<std::filesystem::path, int>> pending{{root, 0}};
+    while (!pending.empty() && !catalog.truncated_) {
+        const auto [directory, parent_depth] = std::move(pending.front());
+        pending.pop_front();
+        const int depth = parent_depth + 1;
         if (depth > max_depth) {
-            it.disable_recursion_pending();
-            it.increment(ec);
-            continue;
+            break;
         }
-
-        std::string relative = relative_path_text(root, current.path());
-        auto validation = validate_relative_folder_path(relative);
-        if (validation.valid) {
-            const auto purpose = purposes.find(validation.normalized_path);
-            catalog.entries_.push_back(Entry{validation.normalized_path, depth,
-                purpose == purposes.end() ? std::string{} : purpose->second});
+        for (const auto& child : visible_subdirectories(directory)) {
+            const auto validation = validate_relative_folder_path(relative_path_text(root, child.path()));
+            if (validation.valid) {
+                if (catalog.entries_.size() >= max_entries) {
+                    catalog.truncated_ = true;
+                    break;
+                }
+                const auto purpose = purposes.find(validation.normalized_path);
+                catalog.entries_.push_back(Entry{validation.normalized_path, depth,
+                    purpose == purposes.end() ? std::string{} : purpose->second});
+            }
+            // Symbolic links and junctions are listed but never entered.
+            std::error_code status_error;
+            if (child.symlink_status(status_error).type() == std::filesystem::file_type::directory) {
+                pending.emplace_back(child.path(), depth);
+            }
         }
-        it.increment(ec);
     }
 
     std::sort(catalog.entries_.begin(), catalog.entries_.end(), [](const Entry& left, const Entry& right) {

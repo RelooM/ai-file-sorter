@@ -3865,6 +3865,14 @@ Zaktualizuj, aby kontynuować. Jeśli wybierzesz zakończenie, aplikacja zostani
             <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
             <translation>Ustaw maksymalną liczbę słów w nazwach nowych folderów. Istniejące foldery, wbudowane kategorie główne, nazwy z list kategorii i zapisane nazwy pozostają bez zmian. Liczby, słowa z cyframi i dodane daty się nie liczą.</translation>
         </message>
+        <message>
+            <source>Maximum folders to read</source>
+            <translation>Maksymalna liczba odczytywanych folderów</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
+            <translation>Dotyczy sortowania z opcją „Użyj istniejącej struktury folderów”. Foldery powyżej tego limitu są pomijane, począwszy od najgłębszych. Wyższe wartości spowalniają przetwarzanie każdego nowego pliku.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>
