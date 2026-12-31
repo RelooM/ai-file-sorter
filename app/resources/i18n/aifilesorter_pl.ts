@@ -3862,8 +3862,8 @@ Zaktualizuj, aby kontynuować. Jeśli wybierzesz zakończenie, aplikacja zostani
             <translation>Limit słów w nazwie podfolderu</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Ustaw maksymalną liczbę słów w nazwach nowych folderów. Istniejące foldery, nazwy z list kategorii i zapisane nazwy pozostają bez zmian. Liczby i dodane daty się nie liczą.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Ustaw maksymalną liczbę słów w nazwach nowych folderów. Istniejące foldery, wbudowane kategorie główne, nazwy z list kategorii i zapisane nazwy pozostają bez zmian. Liczby, słowa z cyframi i dodane daty się nie liczą.</translation>
         </message>
     </context>
     <context>

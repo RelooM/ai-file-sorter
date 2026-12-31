@@ -3864,8 +3864,8 @@ Veuillez mettre à jour pour continuer. Si vous choisissez de quitter, l'applica
             <translation>Limite de mots des noms de sous-dossiers</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Définissez le nombre maximal de mots des nouveaux noms de dossiers. Les dossiers existants, les noms de vos listes de catégories et les noms enregistrés restent inchangés. Les nombres et les dates ajoutées ne comptent pas.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Définissez le nombre maximal de mots des nouveaux noms de dossiers. Les dossiers existants, les catégories principales intégrées, les noms de vos listes de catégories et les noms enregistrés restent inchangés. Les nombres, les mots contenant des chiffres et les dates ajoutées ne comptent pas.</translation>
         </message>
     </context>
     <context>

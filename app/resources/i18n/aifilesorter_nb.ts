@@ -3862,8 +3862,8 @@ Oppdater for å fortsette. Hvis du velger å avslutte, lukkes applikasjonen.</tr
             <translation>Ordgrense for undermappenavn</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Angi det største antallet ord i nye mappenavn. Eksisterende mapper, navn fra kategorilistene dine og lagrede navn forblir uendret. Tall og tilføyde datoer teller ikke.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Angi det største antallet ord i nye mappenavn. Eksisterende mapper, innebygde hovedkategorier, navn fra kategorilistene dine og lagrede navn forblir uendret. Tall, ord med sifre og tilføyde datoer teller ikke.</translation>
         </message>
     </context>
     <context>

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Limit how many words new folder and subfolder names may have with **Maximum folder name words** in **Sorting rules...** (1 to 5 words, or **No limit**, the default). Existing folders, names from your category lists and saved names stay unchanged, and numbers and added dates do not count.
+- Limit how many words new folder and subfolder names may have with **Maximum folder name words** in **Sorting rules...** (1 to 5 words, or **No limit**, the default). Existing folders, built-in main categories, names from your category lists and saved names stay unchanged, and numbers, words with digits and added dates do not count.
 - With **Use existing folder structure**, newly suggested subfolders are now named in your category language instead of English. Existing folders keep their names. English suggestions saved earlier are replaced the next time you sort in another language. Folders you typed by hand before this version count as English too, so they may be replaced once if your category language is not English.
 - Fixed saved categories and folder suggestions being erased when the AI model could not choose a folder, for example while it was offline or after you stopped the analysis.
 - Fixed saved categories being erased when a file's content was analyzed again and sorting it then failed or was stopped, or when only filenames were being suggested.

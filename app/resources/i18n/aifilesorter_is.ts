@@ -3862,8 +3862,8 @@ Vinsamlegast uppfærðu til að halda áfram. Ef þú velur að hætta mun forri
             <translation>Orðamörk fyrir heiti undirmappa</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Stilltu hámarksfjölda orða í nýjum möppuheitum. Fyrirliggjandi möppur, heiti úr flokkalistunum þínum og vistuð heiti haldast óbreytt. Tölur og viðbættar dagsetningar teljast ekki með.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Stilltu hámarksfjölda orða í nýjum möppuheitum. Fyrirliggjandi möppur, innbyggðir aðalflokkar, heiti úr flokkalistunum þínum og vistuð heiti haldast óbreytt. Tölur, orð með tölustöfum og viðbættar dagsetningar teljast ekki með.</translation>
         </message>
     </context>
     <context>

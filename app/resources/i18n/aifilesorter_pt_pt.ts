@@ -3864,8 +3864,8 @@ Por favor atualize para continuar. Se escolher sair, a aplicação será encerra
             <translation>Limite de palavras no nome das subpastas</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Defina o número máximo de palavras nos nomes de novas pastas. As pastas existentes, os nomes das suas listas de categorias e os nomes guardados não são alterados. Os números e as datas adicionadas não contam.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Defina o número máximo de palavras nos nomes de novas pastas. As pastas existentes, as categorias principais integradas, os nomes das suas listas de categorias e os nomes guardados não são alterados. Os números, as palavras com algarismos e as datas adicionadas não contam.</translation>
         </message>
     </context>
     <context>

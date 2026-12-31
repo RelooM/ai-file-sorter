@@ -3864,8 +3864,8 @@ Devam etmek için lütfen güncelleyin. Çıkmayı seçerseniz uygulama kapanaca
             <translation>Alt klasör adı sözcük sınırı</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Yeni klasör adlarındaki en fazla sözcük sayısını belirleyin. Mevcut klasörler, kategori listelerinizdeki adlar ve kaydedilmiş adlar değişmez. Sayılar ve eklenen tarihler sayılmaz.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Yeni klasör adlarındaki en fazla sözcük sayısını belirleyin. Mevcut klasörler, yerleşik ana kategoriler, kategori listelerinizdeki adlar ve kaydedilmiş adlar değişmez. Sayılar, rakam içeren sözcükler ve eklenen tarihler sayılmaz.</translation>
         </message>
     </context>
     <context>

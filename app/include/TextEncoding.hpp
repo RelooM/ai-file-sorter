@@ -4,6 +4,8 @@
 #include <string>
 #include <string_view>
 
+enum class CategoryLanguage;
+
 /** @brief Locale-independent protocol operations and strict UTF-8 label policy. */
 namespace TextEncoding {
 /** @brief Lowercase an ASCII byte, leaving UTF-8 bytes untouched. @param ch Byte to map. */
@@ -33,9 +35,12 @@ bool label_within_limits(std::string_view text);
 std::string place_slug(std::string_view text);
 /**
  * @brief Shorten a folder label to a maximum number of words without leaving dangling text.
- * @param label UTF-8 label. Only tokens containing a letter count as words.
+ * @param label UTF-8 label. Only tokens with a letter and no digit count as words.
  * @param max_words Maximum word count; zero or less means no limit.
+ * @param language Language of the label, which decides the connecting words that may not end it.
  * @return The input bytes unchanged when unlimited, malformed or already within the limit.
  */
+std::string limit_label_words(std::string_view label, int max_words, CategoryLanguage language);
+/** @brief Shorten an English label. @see limit_label_words(std::string_view, int, CategoryLanguage) */
 std::string limit_label_words(std::string_view label, int max_words);
 }

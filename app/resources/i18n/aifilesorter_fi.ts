@@ -3862,8 +3862,8 @@ Päivitä jatkaaksesi. Jos päätät lopettaa, sovellus sulkeutuu.</translation>
             <translation>Alikansioiden nimien sanaraja</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Määritä uusien kansioiden nimien sanojen enimmäismäärä. Olemassa olevat kansiot, luokkaluetteloidesi nimet ja tallennetut nimet pysyvät ennallaan. Numeroita ja lisättyjä päivämääriä ei lasketa.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Määritä uusien kansioiden nimien sanojen enimmäismäärä. Olemassa olevat kansiot, sisäänrakennetut pääluokat, luokkaluetteloidesi nimet ja tallennetut nimet pysyvät ennallaan. Numeroita, numeroita sisältäviä sanoja ja lisättyjä päivämääriä ei lasketa.</translation>
         </message>
     </context>
     <context>

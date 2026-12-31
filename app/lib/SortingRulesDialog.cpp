@@ -171,7 +171,7 @@ void SortingRulesDialog::retranslate()
     subfolder_label_->setText(tr("Subfolders"));
     folder_value_->setText(limit_text(folder_slider_->value()));
     subfolder_value_->setText(limit_text(subfolder_slider_->value()));
-    const QString folder_tooltip = tr("Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.");
+    const QString folder_tooltip = tr("Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.");
     folder_slider_->setToolTip(folder_tooltip);
     subfolder_slider_->setToolTip(folder_tooltip);
     folder_slider_->setAccessibleName(tr("Folder name word limit"));

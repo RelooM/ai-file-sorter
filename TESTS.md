@@ -369,11 +369,11 @@ Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "Taxonomy*,Dat
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[sorting-rules],[content-routing]"`.
 
 Folder and subfolder word limits (`[folder-words]`):
-- `test_unicode_boundaries.cpp`: labels are shortened without dangling separators, brackets or connecting words; unlimited, fitting and malformed labels keep their bytes.
+- `test_unicode_boundaries.cpp`: labels are shortened without dangling separators, brackets or connecting words of the label's own language, with a row for every category language; names such as "Van" or "LA" are kept in English, tokens with digits do not count, and unlimited, fitting and malformed labels keep their bytes.
 - `test_sorting_rules.cpp`: both settings default to **No limit**, persist independently within 0 to 5, and are mirrored by the dialog sliders.
-- `test_whitelist_and_prompt.cpp`: prompts are unchanged without a limit; new labels and translations are shortened; allowed-list names, built-in main categories and unusable shortenings are kept; over-limit examples are not offered.
+- `test_whitelist_and_prompt.cpp`: prompts are unchanged without a limit; new labels and translations are shortened; allowed-list names, built-in main categories, folders on disk and names saved for other files are kept, also when translated; an unusable short name falls back per label; short names keep their meaning through review and restart; over-limit examples are not offered.
 - `test_cache_interactions.cpp`: changing a limit never renames a saved category, also when content is analyzed again.
-- `test_folder_tree_llm_router.cpp`: only the proposal request gains the rule and only new folder segments are shortened.
+- `test_folder_tree_llm_router.cpp`: only the proposal request gains the rule and only new folder segments are shortened, using the connecting words of the new folder language; built-in top-level names and unusable segments are kept.
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-words]"`.
 

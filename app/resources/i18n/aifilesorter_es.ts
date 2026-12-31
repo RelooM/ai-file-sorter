@@ -3864,8 +3864,8 @@ Actualiza para continuar. Si eliges salir, la aplicación se cerrará.</translat
             <translation>Límite de palabras para nombres de subcarpetas</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Establece el número máximo de palabras en los nombres de carpetas nuevas. Las carpetas existentes, los nombres de tus listas de categorías y los nombres guardados no cambian. Los números y las fechas añadidas no cuentan.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Establece el número máximo de palabras en los nombres de carpetas nuevas. Las carpetas existentes, las categorías principales integradas, los nombres de tus listas de categorías y los nombres guardados no cambian. Los números, las palabras con cifras y las fechas añadidas no cuentan.</translation>
         </message>
     </context>
     <context>

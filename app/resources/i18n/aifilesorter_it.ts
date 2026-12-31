@@ -3864,8 +3864,8 @@ Aggiorna per continuare. Se scegli di uscire, l'applicazione verrà chiusa.</tra
             <translation>Limite di parole per i nomi delle sottocartelle</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Imposta il numero massimo di parole nei nomi delle nuove cartelle. Le cartelle esistenti, i nomi degli elenchi di categorie e i nomi salvati restano invariati. I numeri e le date aggiunte non contano.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Imposta il numero massimo di parole nei nomi delle nuove cartelle. Le cartelle esistenti, le categorie principali integrate, i nomi degli elenchi di categorie e i nomi salvati restano invariati. I numeri, le parole con cifre e le date aggiunte non contano.</translation>
         </message>
     </context>
     <context>

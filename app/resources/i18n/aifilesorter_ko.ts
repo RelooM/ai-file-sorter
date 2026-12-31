@@ -3864,8 +3864,8 @@ Please update to continue. If you choose to quit, the application will close.</s
             <translation>하위 폴더 이름 단어 수 제한</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>새 폴더 이름의 최대 단어 수를 설정합니다. 기존 폴더, 카테고리 목록의 이름, 저장된 이름은 바뀌지 않습니다. 숫자와 추가된 날짜는 세지 않습니다.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>새 폴더 이름의 최대 단어 수를 설정합니다. 기존 폴더, 기본 제공 주요 카테고리, 카테고리 목록의 이름, 저장된 이름은 바뀌지 않습니다. 숫자, 숫자가 포함된 단어, 추가된 날짜는 세지 않습니다.</translation>
         </message>
     </context>
     <context>

@@ -3863,8 +3863,8 @@ Bitte aktualisieren Sie, um fortzufahren. Wenn Sie Beenden wählen, wird die Anw
             <translation>Wortgrenze für Unterordnernamen</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Legen Sie die maximale Anzahl von Wörtern in neuen Ordnernamen fest. Vorhandene Ordner, Namen aus Ihren Kategorielisten und gespeicherte Namen bleiben unverändert. Zahlen und hinzugefügte Datumsangaben zählen nicht.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Legen Sie die maximale Anzahl von Wörtern in neuen Ordnernamen fest. Vorhandene Ordner, integrierte Hauptkategorien, Namen aus Ihren Kategorielisten und gespeicherte Namen bleiben unverändert. Zahlen, Wörter mit Ziffern und hinzugefügte Datumsangaben zählen nicht.</translation>
         </message>
     </context>
     <context>

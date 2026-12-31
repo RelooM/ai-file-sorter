@@ -28,6 +28,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <sstream>
 #include <thread>
@@ -595,7 +596,54 @@ std::vector<std::string> unique_categories_from_pairs(const std::vector<std::pai
 
 bool same_label_ignoring_case(const std::string& left, const std::string& right)
 {
-    return QString::fromStdString(left).compare(QString::fromStdString(right), Qt::CaseInsensitive) == 0;
+    const auto composed = [](const std::string& label) {
+        return QString::fromStdString(label).normalized(QString::NormalizationForm_C);
+    };
+    return composed(left).compare(composed(right), Qt::CaseInsensitive) == 0;
+}
+
+bool exceeds_word_limit(const std::string& label, int limit)
+{
+    return TextEncoding::limit_label_words(label, limit) != label;
+}
+
+// Finds a direct subfolder by name; an empty path means there is none.
+std::filesystem::path find_child_folder(const std::filesystem::path& parent, const std::string& name)
+{
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(parent, error), end; !error && it != end; it.increment(error)) {
+        std::error_code type_error;
+        if (it->is_directory(type_error) &&
+            same_label_ignoring_case(Utils::path_to_utf8(it->path().filename()), name)) {
+            return it->path();
+        }
+    }
+    return {};
+}
+
+// Shortens a pair without losing it: a label whose short form is unusable keeps its full form.
+std::pair<std::string, std::string> shorten_label_pair(const std::string& category,
+                                                       const std::string& subcategory,
+                                                       const FolderWordLimits& limits,
+                                                       CategoryLanguage language,
+                                                       bool subcategory_is_listed)
+{
+    const auto short_category = TextEncoding::limit_label_words(category, limits.category, language);
+    const auto short_subcategory = TextEncoding::limit_label_words(subcategory, limits.subcategory, language);
+    if (short_category == category && short_subcategory == subcategory) return {category, subcategory};
+
+    std::vector<std::pair<std::string, std::string>> candidates;
+    if (!same_label_ignoring_case(short_category, short_subcategory)) {
+        candidates.emplace_back(short_category, short_subcategory);
+    } else if (!subcategory_is_listed) {
+        candidates.emplace_back(short_category, "General");
+    }
+    candidates.emplace_back(category, short_subcategory);
+    candidates.emplace_back(short_category, subcategory);
+    for (const auto& candidate : candidates) {
+        if (CategorizationResponseParser::validate_labels(candidate.first, candidate.second).valid) return candidate;
+    }
+    return {category, subcategory};
 }
 
 std::string word_count_text(int words)
@@ -1197,7 +1245,7 @@ FolderWordLimits CategorizationService::word_limits_for(const std::string& categ
         if (!allowed_categories_for_whitelist(settings.get_allowed_categories(), mapped).empty()) {
             limits.category = kNoFolderWordLimit;
         }
-        if (!effective_subcategories_for_category(category, settings.get_allowed_subcategories(), mapped).empty()) {
+        if (has_listed_subcategories(category)) {
             limits.subcategory = kNoFolderWordLimit;
         }
     } else if (FileCategoryPolicy::is_builtin_main_category(
@@ -1207,12 +1255,38 @@ FolderWordLimits CategorizationService::word_limits_for(const std::string& categ
     return limits;
 }
 
+bool CategorizationService::has_listed_subcategories(const std::string& category) const
+{
+    return settings.get_effective_use_whitelist() &&
+           !effective_subcategories_for_category(category,
+                                                 settings.get_allowed_subcategories(),
+                                                 settings.get_allowed_subcategories_by_category()).empty();
+}
+
 bool CategorizationService::labels_fit_word_limits(const std::string& category,
                                                    const std::string& subcategory) const
 {
     const auto limits = word_limits_for(category, subcategory);
-    return TextEncoding::limit_label_words(category, limits.category) == category &&
-           TextEncoding::limit_label_words(subcategory, limits.subcategory) == subcategory;
+    return !exceeds_word_limit(category, limits.category) && !exceeds_word_limit(subcategory, limits.subcategory);
+}
+
+bool CategorizationService::folder_name_in_use(const std::string& dir_path,
+                                               CategoryLanguage language,
+                                               const std::string& category,
+                                               const std::string& subcategory) const
+{
+    const auto saved = db_manager.get_saved_category_names(language);
+    if (std::any_of(saved.begin(), saved.end(), [&](const auto& names) {
+            return same_label_ignoring_case(names.first, category) &&
+                   (subcategory.empty() || same_label_ignoring_case(names.second, subcategory));
+        })) {
+        return true;
+    }
+    const std::string root = settings.get_effective_destination_folder(
+        settings.get_sort_folder().empty() ? dir_path : settings.get_sort_folder());
+    if (root.empty()) return false;
+    const auto folder = find_child_folder(Utils::utf8_to_path(root), category);
+    return !folder.empty() && (subcategory.empty() || !find_child_folder(folder, subcategory).empty());
 }
 
 FolderWordLimits CategorizationService::shorten_new_labels(std::string& category,
@@ -1224,32 +1298,36 @@ FolderWordLimits CategorizationService::shorten_new_labels(std::string& category
     if (settings.get_folder_words() <= 0 && settings.get_subfolder_words() <= 0) {
         return {};
     }
+    // Shorten the names the taxonomy would show: "Office Files" means "Documents", not "Office".
+    std::string shown_category = category;
+    std::string shown_subcategory = subcategory;
     if (!settings.get_effective_use_whitelist()) {
-        // Shorten the names the taxonomy would show: "Office Files" means "Documents", not "Office".
         const auto normalized = DatabaseTaxonomyNormalizer::normalize_category(category, subcategory);
-        category = normalized.category;
-        subcategory = normalized.subcategory;
+        shown_category = normalized.category;
+        shown_subcategory = normalized.subcategory;
     }
-    auto limits = word_limits_for(category, subcategory);
-    if (const auto saved = db_manager.get_categorized_file(dir_path, item_name, file_type)) {
-        if (same_label_ignoring_case(category, saved->category)) limits.category = kNoFolderWordLimit;
-        if (same_label_ignoring_case(subcategory, saved->subcategory)) limits.subcategory = kNoFolderWordLimit;
+    auto limits = word_limits_for(shown_category, shown_subcategory);
+    const auto saved = db_manager.get_categorized_file(dir_path, item_name, file_type);
+    const auto in_use = [&](const std::string& main, const std::string& sub = {}) {
+        return folder_name_in_use(dir_path, CategoryLanguage::English, main, sub);
+    };
+    if (exceeds_word_limit(shown_category, limits.category) && (in_use(category) || in_use(shown_category))) {
+        limits.category = kNoFolderWordLimit;
+    }
+    if (exceeds_word_limit(shown_subcategory, limits.subcategory)) {
+        const auto parent = TextEncoding::limit_label_words(shown_category, limits.category);
+        if ((saved && (same_label_ignoring_case(subcategory, saved->subcategory) ||
+                       same_label_ignoring_case(shown_subcategory, saved->subcategory))) ||
+            in_use(category, subcategory) || in_use(parent, shown_subcategory)) {
+            limits.subcategory = kNoFolderWordLimit;
+        }
     }
 
-    const std::string short_category = TextEncoding::limit_label_words(category, limits.category);
-    std::string short_subcategory = TextEncoding::limit_label_words(subcategory, limits.subcategory);
-    if (short_category == category && short_subcategory == subcategory) {
-        return limits;
+    const auto shortened = shorten_label_pair(shown_category, shown_subcategory, limits,
+                                              CategoryLanguage::English, has_listed_subcategories(category));
+    if (shortened.first != shown_category || shortened.second != shown_subcategory) {
+        std::tie(category, subcategory) = shortened;
     }
-    if (same_label_ignoring_case(short_category, short_subcategory)) {
-        short_subcategory = "General";
-    }
-    // A shortened name can be unusable ("Aux" is reserved); never lose the file over the limit.
-    if (!CategorizationResponseParser::validate_labels(short_category, short_subcategory).valid) {
-        return {};
-    }
-    category = short_category;
-    subcategory = short_subcategory;
     return limits;
 }
 
@@ -1480,6 +1558,7 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
         routing_options.new_folder_language = language_name;
     }
     routing_options.word_limits = {settings.get_folder_words(), settings.get_subfolder_words()};
+    routing_options.word_language = language;
 
     try {
         selection = FolderTreeLLMRouter::select(planning_catalog, allow_new,
@@ -1654,16 +1733,35 @@ DatabaseManager::ResolvedCategory CategorizationService::categorize_via_llm(
                 "[LLM-ERROR] {} (answer outside the active whitelist; left unassigned)", display_name));
             return DatabaseManager::ResolvedCategory{-1, "", ""};
         }
-        const auto limits = shorten_new_labels(category, subcategory, dir_path, display_name, file_type);
-        auto resolved = settings.get_effective_use_whitelist()
+        const std::string full_category = category;
+        const std::string full_subcategory = subcategory;
+        auto limits = shorten_new_labels(category, subcategory, dir_path, display_name, file_type);
+        const auto normalized = DatabaseTaxonomyNormalizer::normalize_category(category, subcategory);
+        // Aliases would change what a shortened name means: "Video Games" becomes "Video", not "Videos".
+        const bool alias_changes_short_label =
+            (category != full_category || subcategory != full_subcategory) &&
+            (!same_label_ignoring_case(normalized.category, category) ||
+             !same_label_ignoring_case(normalized.subcategory, subcategory));
+        auto resolved = settings.get_effective_use_whitelist() || alias_changes_short_label
             ? db_manager.resolve_literal_category(category, subcategory)
             : db_manager.resolve_category(category, subcategory);
         resolved = prefer_learned_candidate_for_generic_result(resolved, prompt_name, prompt_path, file_type);
-        // Fuzzy taxonomy matching may hand back a longer stored name than the shortened one.
-        if (!settings.get_effective_use_whitelist() &&
-            (TextEncoding::limit_label_words(resolved.category, limits.category) != resolved.category ||
-             TextEncoding::limit_label_words(resolved.subcategory, limits.subcategory) != resolved.subcategory)) {
-            resolved = db_manager.resolve_literal_category(category, subcategory);
+        // Fuzzy taxonomy matching may hand back a longer stored name; accept it only when it is already in use.
+        if (!settings.get_effective_use_whitelist()) {
+            const auto longer = [](const std::string& stored, const std::string& label, int limit) {
+                return exceeds_word_limit(stored, limit) && !same_label_ignoring_case(stored, label);
+            };
+            const bool longer_category = longer(resolved.category, category, limits.category);
+            const bool longer_subcategory = longer(resolved.subcategory, subcategory, limits.subcategory);
+            if ((longer_category &&
+                 !folder_name_in_use(dir_path, CategoryLanguage::English, resolved.category)) ||
+                (longer_subcategory &&
+                 !folder_name_in_use(dir_path, CategoryLanguage::English, resolved.category, resolved.subcategory))) {
+                resolved = db_manager.resolve_literal_category(normalized.category, normalized.subcategory);
+            } else {
+                if (longer_category) limits.category = kNoFolderWordLimit;
+                if (longer_subcategory) limits.subcategory = kNoFolderWordLimit;
+            }
         }
         const auto validation = CategorizationResponseParser::validate_labels(resolved.category,
                                                                               resolved.subcategory);
@@ -1685,7 +1783,7 @@ DatabaseManager::ResolvedCategory CategorizationService::categorize_via_llm(
         if (resolved.category.empty()) {
             resolved.category = "Uncategorized";
         }
-        const auto display_resolved = localize_resolved_category(llm, resolved, limits);
+        const auto display_resolved = localize_resolved_category(llm, resolved, limits, dir_path);
         emit_progress_message(progress_callback, "AI", display_name, display_resolved, display_path, prompt_path);
         return resolved;
     } catch (const std::exception& ex) {
@@ -2138,7 +2236,8 @@ std::string CategorizationService::build_combined_context(const std::string& hin
 DatabaseManager::ResolvedCategory CategorizationService::localize_resolved_category(
     ILLMClient& llm,
     const DatabaseManager::ResolvedCategory& resolved,
-    const FolderWordLimits& limits) const
+    const FolderWordLimits& limits,
+    const std::string& dir_path) const
 {
     const CategoryLanguage language = settings.get_category_language();
     if (language == CategoryLanguage::English || resolved.taxonomy_id <= 0) {
@@ -2146,7 +2245,7 @@ DatabaseManager::ResolvedCategory CategorizationService::localize_resolved_categ
     }
 
     if (!db_manager.get_category_translation(resolved.taxonomy_id, language)) {
-        if (const auto translated = translate_resolved_category(llm, resolved, limits)) {
+        if (const auto translated = translate_resolved_category(llm, resolved, limits, dir_path)) {
             db_manager.upsert_category_translation(resolved.taxonomy_id,
                                                   language,
                                                   translated->category,
@@ -2160,7 +2259,8 @@ DatabaseManager::ResolvedCategory CategorizationService::localize_resolved_categ
 std::optional<DatabaseManager::ResolvedCategory> CategorizationService::translate_resolved_category(
     ILLMClient& llm,
     const DatabaseManager::ResolvedCategory& resolved,
-    const FolderWordLimits& limits) const
+    const FolderWordLimits& limits,
+    const std::string& dir_path) const
 {
     const CategoryLanguage language = settings.get_category_language();
     if (language == CategoryLanguage::English || resolved.taxonomy_id <= 0 ||
@@ -2202,11 +2302,24 @@ std::optional<DatabaseManager::ResolvedCategory> CategorizationService::translat
             return std::nullopt;
         }
 
-        DatabaseManager::ResolvedCategory translated_resolved{
-            resolved.taxonomy_id,
-            TextEncoding::limit_label_words(translated->first, limits.category),
-            TextEncoding::limit_label_words(translated->second, limits.subcategory)
+        auto applied = limits;
+        const auto exceeds = [language](const std::string& label, int limit) {
+            return TextEncoding::limit_label_words(label, limit, language) != label;
         };
+        if (exceeds(translated->first, applied.category) &&
+            folder_name_in_use(dir_path, language, translated->first)) {
+            applied.category = kNoFolderWordLimit;
+        }
+        if (exceeds(translated->second, applied.subcategory) &&
+            folder_name_in_use(dir_path, language,
+                               TextEncoding::limit_label_words(translated->first, applied.category, language),
+                               translated->second)) {
+            applied.subcategory = kNoFolderWordLimit;
+        }
+        const auto [display_category, display_subcategory] = shorten_label_pair(
+            translated->first, translated->second, applied, language, has_listed_subcategories(resolved.category));
+        DatabaseManager::ResolvedCategory translated_resolved{
+            resolved.taxonomy_id, display_category, display_subcategory};
         const auto validation =
             CategorizationResponseParser::validate_labels(translated_resolved.category,
                                                           translated_resolved.subcategory);

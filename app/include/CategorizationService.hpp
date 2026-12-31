@@ -210,11 +210,13 @@ private:
     DatabaseManager::ResolvedCategory localize_resolved_category(
         ILLMClient& llm,
         const DatabaseManager::ResolvedCategory& resolved,
-        const FolderWordLimits& limits = {}) const;
+        const FolderWordLimits& limits = {},
+        const std::string& dir_path = {}) const;
     std::optional<DatabaseManager::ResolvedCategory> translate_resolved_category(
         ILLMClient& llm,
         const DatabaseManager::ResolvedCategory& resolved,
-        const FolderWordLimits& limits = {}) const;
+        const FolderWordLimits& limits = {},
+        const std::string& dir_path = {}) const;
     /**
      * @brief Word limits that apply to one pair; names from allowed lists and built-in categories are exempt.
      * @param category Main category label.
@@ -230,13 +232,31 @@ private:
      */
     bool labels_fit_word_limits(const std::string& category, const std::string& subcategory) const;
     /**
-     * @brief Shortens the new names in a model reply, keeping names already saved for the item.
+     * @brief Checks whether the subcategory must come from a user-provided list.
+     * @param category Main category label.
+     * @return True when the active whitelist lists the subcategories of the category.
+     */
+    bool has_listed_subcategories(const std::string& category) const;
+    /**
+     * @brief Checks whether a name is already used by a destination folder or a saved categorization.
+     * @param dir_path Directory of the item, the destination root when no other folder is set.
+     * @param language Language the name is written in.
+     * @param category Main category label, a folder below the destination root.
+     * @param subcategory Subcategory below the category; empty checks the category alone.
+     * @return True when the name is not new, compared case-insensitively.
+     */
+    bool folder_name_in_use(const std::string& dir_path,
+                            CategoryLanguage language,
+                            const std::string& category,
+                            const std::string& subcategory = {}) const;
+    /**
+     * @brief Shortens the new names in a model reply; both labels stay untouched when nothing is shortened.
      * @param category Main category, updated in place.
      * @param subcategory Subcategory, updated in place.
-     * @param dir_path Directory used to look up the saved row.
+     * @param dir_path Directory used to look up existing folders and the saved row.
      * @param item_name File or folder name used to look up the saved row.
      * @param file_type File or directory.
-     * @return Limits that were applied, for translation and taxonomy resolution.
+     * @return Limits that were applied, with zero for names that are not new.
      */
     FolderWordLimits shorten_new_labels(std::string& category,
                                         std::string& subcategory,

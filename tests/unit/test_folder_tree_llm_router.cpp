@@ -447,6 +447,12 @@ TEST_CASE("Folder word limits shorten only new folder segments", "[llm-routing][
         Row{"personal finance records/Yearly Tax Returns", "Personal Finance Records/Yearly", false},
         Row{"Travel Plans/Summer Trip", "Travel/Summer", false},
         Row{"Garden Tools/Garden Supplies", "Garden", false},
+        Row{"Operating Systems/Linux", "Operating Systems/Linux", false},
+        Row{"Operating Systems/Linux Install Images", "Operating Systems/Linux", false},
+        Row{"01 Operating Systems/Linux", "01 Operating Systems/Linux", false},
+        Row{"Travel Plans/Operating Systems", "Travel/Operating", false},
+        Row{"Cable Kits/Aux Adapters", "Cable/Aux Adapters", false},
+        Row{"Aux Cables/Adapter Kits", "Aux Cables/Adapter", false},
         Row{"Finance/Tax Return Forms", "Finance/Tax", true});
     CAPTURE(row.proposal);
     const FolderTreeCatalog::Catalog catalog(
@@ -463,6 +469,28 @@ TEST_CASE("Folder word limits shorten only new folder segments", "[llm-routing][
     CHECK(result->relative_path == row.expected);
     CHECK(result->exists == row.exists);
     CHECK(result->suggested_new == !row.exists);
+}
+
+TEST_CASE("Folder word limits use the connectors of the new folder language", "[llm-routing][folder-words]")
+{
+    struct Row { CategoryLanguage language; std::string proposal; std::string expected; };
+    const auto row = GENERATE(
+        Row{CategoryLanguage::English, "Camper Van Conversions/Tool and Die Making", "Camper Van/Tool and Die"},
+        Row{CategoryLanguage::German, "Gesundheit und Fitness/Anleitungen f\xC3\xBCr den Garten",
+            "Gesundheit/Anleitungen"});
+    CAPTURE(row.proposal);
+    const FolderTreeCatalog::Catalog catalog({{"Finance", 1}});
+    FolderTreeRoutingOptions options;
+    options.word_limits = {2, 3};
+    options.word_language = row.language;
+    int calls = 0;
+    const auto result = FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [&](const auto&, const auto&) {
+            return ++calls == 1 ? std::string(R"({"targetFolder":null,"createFolder":false})")
+                                : selected(row.proposal, true);
+        }, {}, options);
+    REQUIRE(result);
+    CHECK(result->relative_path == row.expected);
 }
 
 TEST_CASE("Folder word limits keep long folders picked by comparison", "[llm-routing][folder-words]")

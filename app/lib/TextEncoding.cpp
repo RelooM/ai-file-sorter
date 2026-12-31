@@ -1,4 +1,5 @@
 #include "TextEncoding.hpp"
+#include "CategoryLanguage.hpp"
 
 #include <QChar>
 #include <QList>
@@ -30,19 +31,22 @@ bool is_mark(char32_t ch)
 
 using WordSpan = std::pair<std::size_t, std::size_t>;
 
-/** Begin/end of each token containing a letter; tokens are split by whitespace or '_'. */
+/** Begin/end of each token with a letter and no digit; tokens are split by whitespace or '_'. */
 std::vector<WordSpan> word_spans(const std::u32string& text)
 {
     std::vector<WordSpan> words;
     std::size_t begin = 0;
     bool letter = false;
+    bool digit = false;
     for (std::size_t i = 0; i <= text.size(); ++i) {
         if (i == text.size() || QChar::isSpace(text[i]) || text[i] == U'_') {
-            if (letter) words.emplace_back(begin, i);
+            if (letter && !digit) words.emplace_back(begin, i);
             begin = i + 1;
-            letter = false;
+            letter = digit = false;
         } else if (QChar::isLetter(text[i])) {
             letter = true;
+        } else if (QChar::isDigit(text[i])) {
+            digit = true;
         }
     }
     return words;
@@ -75,41 +79,141 @@ void cut_unclosed_bracket(std::u32string& text)
     }
 }
 
-bool is_connector(const std::u32string& word)
+/** Lowercase words of a language that join others and must not end a label, separated by spaces. */
+std::u16string_view connectors(CategoryLanguage language)
 {
-    static constexpr std::u16string_view kConnectors[] = {
-        // English
-        u"and", u"or", u"of", u"for", u"the", u"a", u"an", u"to", u"in", u"on", u"with", u"by", u"from", u"at",
-        // German
-        u"und", u"oder", u"f\u00fcr", u"von", u"mit", u"der", u"die", u"das", u"des", u"zu", u"im",
-        // French, Spanish, Italian, Portuguese
-        u"et", u"ou", u"de", u"du", u"la", u"le", u"les", u"pour", u"avec", u"au", u"aux", u"\u00e0", u"y",
-        u"e", u"o", u"u", u"del", u"el", u"los", u"las", u"para", u"con", u"en", u"di", u"da", u"della",
-        u"dei", u"delle", u"per", u"dos",
-        // Dutch and Nordic
-        u"van", u"voor", u"met", u"het", u"og", u"och", u"eller", u"til", u"av", u"af", u"f\u00f6r", u"ja", u"tai",
-        // Polish and Turkish
-        u"i", u"oraz", u"lub", u"dla", u"z", u"w", u"ve", u"veya", u"ile",
-        // Russian and Ukrainian
-        u"\u0438", u"\u0438\u043b\u0438", u"\u0434\u043b\u044f", u"\u0432", u"\u0441", u"\u043d\u0430",
-        u"\u043e\u0442", u"\u0456", u"\u0439", u"\u0442\u0430", u"\u0430\u0431\u043e",
-        // Hindi
-        u"\u0914\u0930", u"\u092f\u093e", u"\u0915\u093e", u"\u0915\u0947", u"\u0915\u0940", u"\u092e\u0947\u0902"};
-    const QString original = QString::fromUcs4(word.data(), static_cast<qsizetype>(word.size()));
-    const QString lowered = original.toLower();
-    // One-letter connectors match only in lowercase, so "Vitamin E" keeps its letter.
-    if (original.size() == 1 && original != lowered) return false;
-    return std::any_of(std::begin(kConnectors), std::end(kConnectors), [&lowered](std::u16string_view entry) {
-        return lowered == QStringView(entry.data(), static_cast<qsizetype>(entry.size()));
-    });
+    switch (language) {
+    case CategoryLanguage::Afrikaans: return u"en of vir van met die 'n in na";
+    case CategoryLanguage::Akan: return u"ne anaa ma";
+    case CategoryLanguage::Albanian: return u"dhe ose për e të i me në nga";
+    case CategoryLanguage::Amharic: return u"እና ወይም";
+    case CategoryLanguage::Arabic: return u"و أو في من إلى على مع عن";
+    case CategoryLanguage::Armenian: return u"և եւ ու կամ համար";
+    case CategoryLanguage::Assamese: return u"আৰু বা অথবা বাবে";
+    case CategoryLanguage::Azerbaijani: return u"və ya yaxud üçün ilə";
+    case CategoryLanguage::Basque: return u"eta edo";
+    case CategoryLanguage::Belarusian: return u"і й або ці для з са у ў на па ад да";
+    case CategoryLanguage::Bengali: return u"এবং ও বা আর অথবা জন্য";
+    case CategoryLanguage::Bhojpuri: return u"आ आउर या के का की में खातिर";
+    case CategoryLanguage::Bosnian: return u"i ili za od u na s sa iz";
+    case CategoryLanguage::Bulgarian: return u"и или за от на в във с със по до";
+    case CategoryLanguage::Burmese: return u"နှင့် နဲ့ သို့မဟုတ် အတွက်";
+    case CategoryLanguage::Catalan: return u"i o per de del dels la el els les a al amb en";
+    case CategoryLanguage::Corsican: return u"è e o di da per in cù";
+    case CategoryLanguage::Croatian: return u"i ili za od u na s sa iz";
+    case CategoryLanguage::Czech: return u"a i nebo či pro z ze v ve na s se k ke o od do po";
+    case CategoryLanguage::Danish: return u"og eller til af fra for med i på en et den det";
+    case CategoryLanguage::Dutch: return u"en of van voor met het de een in op uit naar te ter bij tot";
+    case CategoryLanguage::English: return u"and or of for the a an to in on with by from at";
+    case CategoryLanguage::Esperanto: return u"kaj aŭ por de la en kun el";
+    case CategoryLanguage::Estonian: return u"ja või ning";
+    case CategoryLanguage::Finnish: return u"ja tai sekä eli";
+    case CategoryLanguage::French: return u"et ou de du des la le les un une pour avec au aux à en dans sur par sans";
+    case CategoryLanguage::Frisian: return u"en of fan foar mei de it yn";
+    case CategoryLanguage::Galician: return u"e ou de do da dos das para con en o a os as por";
+    case CategoryLanguage::Georgian: return u"და ან";
+    case CategoryLanguage::German: return u"und oder für von vom mit der die das des den dem ein eine zu zum zur im in am an auf aus bei";
+    case CategoryLanguage::Greek: return u"και κι ή για με σε από του της των το τα ο η οι στο στη στην στα στις";
+    case CategoryLanguage::Gujarati: return u"અને કે અથવા માટે ના ની નો નું માં";
+    case CategoryLanguage::HaitianCreole: return u"ak epi oswa ou pou nan de";
+    case CategoryLanguage::Hausa: return u"da ko na ta don";
+    case CategoryLanguage::Hebrew: return u"או של עם על את";
+    case CategoryLanguage::Hindi: return u"और या व एवं तथा का के की को में से पर लिए";
+    case CategoryLanguage::Hungarian: return u"és vagy a az";
+    case CategoryLanguage::Icelandic: return u"og eða fyrir af á í með til frá um úr";
+    case CategoryLanguage::Igbo: return u"na ma maka nke";
+    case CategoryLanguage::Indonesian: return u"dan atau untuk dari di dengan ke yang";
+    case CategoryLanguage::Irish: return u"agus nó de do i le an na ar";
+    case CategoryLanguage::Italian: return u"e ed o di da del dello della dei degli delle per con in il lo la i gli le a al alla su";
+    case CategoryLanguage::Japanese: return u"と や の および 及び または";
+    case CategoryLanguage::Javanese: return u"lan utawa kanggo saka ing";
+    case CategoryLanguage::Kannada: return u"ಮತ್ತು ಅಥವಾ ಹಾಗೂ";
+    case CategoryLanguage::Kazakh: return u"және мен бен пен немесе үшін";
+    case CategoryLanguage::Khmer: return u"និង ឬ សម្រាប់ នៃ";
+    case CategoryLanguage::Kinyarwanda: return u"na cyangwa ya wa za mu";
+    case CategoryLanguage::Korean: return u"및 와 과 또는 혹은 그리고 의";
+    case CategoryLanguage::Kurdish: return u"û an ji bo de li و یان بۆ لە";
+    case CategoryLanguage::Kyrgyz: return u"жана же менен үчүн";
+    case CategoryLanguage::Lao: return u"ແລະ ຫຼື ສຳລັບ ຂອງ";
+    case CategoryLanguage::Latvian: return u"un vai par no ar uz";
+    case CategoryLanguage::Lithuanian: return u"ir ar arba iš su į dėl";
+    case CategoryLanguage::Luxembourgish: return u"an oder fir vun mat den de d' am";
+    case CategoryLanguage::Macedonian: return u"и или за од на во со";
+    case CategoryLanguage::Malay: return u"dan atau untuk dari di dengan ke yang";
+    case CategoryLanguage::Malayalam: return u"അല്ലെങ്കിൽ അഥവാ ഒപ്പം കൂടാതെ";
+    case CategoryLanguage::Maltese: return u"u jew għal ta' ta fi";
+    case CategoryLanguage::Marathi: return u"आणि व किंवा चा ची चे साठी";
+    case CategoryLanguage::Mongolian: return u"ба болон эсвэл буюу";
+    case CategoryLanguage::Nepali: return u"र वा तथा को का की लागि मा";
+    case CategoryLanguage::Norwegian: return u"og eller til av fra for med i på en et den det";
+    case CategoryLanguage::Odia: return u"ଓ ଏବଂ ବା କିମ୍ବା ପାଇଁ";
+    case CategoryLanguage::Pashto: return u"او یا د په لپاره";
+    case CategoryLanguage::Persian: return u"و یا برای از در با به";
+    case CategoryLanguage::Polish: return u"i oraz lub albo dla z ze w we na do od o po";
+    case CategoryLanguage::Portuguese: return u"e ou de do da dos das para por com em no na nos nas o a os as";
+    case CategoryLanguage::Punjabi: return u"ਅਤੇ ਤੇ ਜਾਂ ਦਾ ਦੇ ਦੀ ਲਈ ਵਿੱਚ";
+    case CategoryLanguage::Romanian: return u"și şi sau de pentru cu din la în";
+    case CategoryLanguage::Russian: return u"и или для в во с со на от по из к о об";
+    case CategoryLanguage::Serbian: return u"i ili za od u na s sa iz и или за од у на с са из";
+    case CategoryLanguage::SimplifiedChinese: return u"和 与 及 或 的 以及";
+    case CategoryLanguage::Sindhi: return u"يا جو جي لاءِ";
+    case CategoryLanguage::Sinhala: return u"සහ හා හෝ සඳහා";
+    case CategoryLanguage::Slovak: return u"a i alebo či pre z zo v vo na s so k od do o po";
+    case CategoryLanguage::Slovenian: return u"in ali za od iz v na s z";
+    case CategoryLanguage::Somali: return u"iyo ama ee u";
+    case CategoryLanguage::Spanish: return u"y e o u de del la el los las para con en por a al un una";
+    case CategoryLanguage::Swahili: return u"na au ya wa za la kwa";
+    case CategoryLanguage::Swedish: return u"och eller för av från till med i på en ett den det";
+    case CategoryLanguage::Tagalog: return u"at o ng sa para mga ang";
+    case CategoryLanguage::Tamil: return u"மற்றும் அல்லது";
+    case CategoryLanguage::Telugu: return u"మరియు లేదా";
+    case CategoryLanguage::Thai: return u"และ หรือ ของ สำหรับ";
+    case CategoryLanguage::TraditionalChinese: return u"和 與 及 或 的 以及";
+    case CategoryLanguage::Turkish: return u"ve veya ya da ile için";
+    case CategoryLanguage::Ukrainian: return u"і й та або чи для з із зі в у на від по до";
+    case CategoryLanguage::Urdu: return u"اور یا کا کے کی میں سے لیے";
+    case CategoryLanguage::Uyghur: return u"ۋە ياكى ئۈچۈن";
+    case CategoryLanguage::Uzbek: return u"va yoki uchun bilan";
+    case CategoryLanguage::Vietnamese: return u"và hoặc của cho với trong từ";
+    case CategoryLanguage::Welsh: return u"a ac neu i o ar yn y yr";
+    case CategoryLanguage::Xhosa: return u"kunye okanye";
+    case CategoryLanguage::Yoruba: return u"àti tàbí fún ti";
+    case CategoryLanguage::Zulu: return u"kanye noma";
+    case CategoryLanguage::Count: break;
+    }
+    return {};
 }
 
-void drop_trailing_connector(std::u32string& text)
+bool is_connector(const std::u32string& word, CategoryLanguage language)
+{
+    const QString token = QString::fromUcs4(word.data(), static_cast<qsizetype>(word.size()))
+                              .normalized(QString::NormalizationForm_C);
+    const QString lowered = token.toLower();
+    // All-caps tokens are names or codes: "Trip LA", "Vitamin E".
+    if (token != lowered && token == token.toUpper()) return false;
+    const auto entries = connectors(language);
+    return QStringView(entries.data(), static_cast<qsizetype>(entries.size()))
+        .split(u' ').contains(QStringView(lowered));
+}
+
+/** True when text holds more than separators, numbers and codes like "A01". */
+bool names_something(const std::u32string& text)
+{
+    if (!word_spans(text).empty()) return true;
+    for (std::size_t i = 1; i < text.size(); ++i) {
+        if (QChar::isLetter(text[i - 1]) && QChar::isLetter(text[i])) return true;
+    }
+    return false;
+}
+
+void drop_trailing_connector(std::u32string& text, CategoryLanguage language)
 {
     const auto words = word_spans(text);
-    if (words.size() < 2 || words.back().second != text.size()) return;
+    if (words.empty() || words.back().second != text.size()) return;
     const auto [begin, end] = words.back();
-    if (is_connector(text.substr(begin, end - begin))) text.resize(begin);
+    if (is_connector(text.substr(begin, end - begin), language) && names_something(text.substr(0, begin))) {
+        text.resize(begin);
+    }
 }
 }
 
@@ -172,6 +276,11 @@ std::string TextEncoding::place_slug(std::string_view text)
 
 std::string TextEncoding::limit_label_words(std::string_view label, int max_words)
 {
+    return limit_label_words(label, max_words, CategoryLanguage::English);
+}
+
+std::string TextEncoding::limit_label_words(std::string_view label, int max_words, CategoryLanguage language)
+{
     std::string original(label);
     if (max_words <= 0) return original;
     const auto decoded = decode(label);
@@ -187,7 +296,7 @@ std::string TextEncoding::limit_label_words(std::string_view label, int max_word
         previous = text;
         trim_dangling_separators(text);
         cut_unclosed_bracket(text);
-        drop_trailing_connector(text);
+        drop_trailing_connector(text, language);
     }
     return QString::fromUcs4(text.data(), static_cast<qsizetype>(text.size())).toUtf8().toStdString();
 }

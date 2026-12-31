@@ -1,4 +1,6 @@
 #include "FolderTreeLLMRouter.hpp"
+#include "FileCategoryPolicy.hpp"
+#include "FolderStructurePattern.hpp"
 #include "FolderTreeSelectionContract.hpp"
 #include "LLMErrors.hpp"
 #include "TextEncoding.hpp"
@@ -109,6 +111,19 @@ struct Comparison {
                "Copy existing folder names and folder numbers unchanged.\n";
     }
 
+    std::string shorten_segment(const std::string& segment, bool top_level) const
+    {
+        if (top_level && (FileCategoryPolicy::is_builtin_main_category(segment) ||
+                          FileCategoryPolicy::is_builtin_main_category(
+                              FolderStructurePattern::human_label_path(segment)))) {
+            return segment;
+        }
+        const auto shorter = TextEncoding::limit_label_words(
+            segment, top_level ? options.word_limits.category : options.word_limits.subcategory, options.word_language);
+        // A shortened name can be unusable ("Aux" is reserved); keep the full one for that segment only.
+        return FolderTreeCatalog::validate_relative_folder_path(shorter).valid ? shorter : segment;
+    }
+
     /** Shorten only the segments of a proposal that no existing or pending folder already uses. */
     FolderTreeCatalog::Selection shorten_new_segments(FolderTreeCatalog::Selection selection) const
     {
@@ -127,8 +142,7 @@ struct Comparison {
             const std::string prefix = path.empty() ? std::string() : path + "/";
             auto existing = catalog.find_existing(prefix + segment);
             if (!existing) {
-                const auto shorter = TextEncoding::limit_label_words(
-                    segment, depth == 0 ? options.word_limits.category : options.word_limits.subcategory);
+                const auto shorter = shorten_segment(segment, depth == 0);
                 if (shorter != segment) {
                     if (same_name(shorter, parent)) continue;
                     segment = shorter;

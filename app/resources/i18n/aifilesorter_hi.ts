@@ -3864,8 +3864,8 @@ Please update to continue. If you choose to quit, the application will close.</s
             <translation>सबफ़ोल्डर नाम की शब्द सीमा</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>नए फ़ोल्डर नामों में शब्दों की अधिकतम संख्या तय करें। मौजूदा फ़ोल्डर, आपकी श्रेणी सूचियों के नाम और सहेजे गए नाम नहीं बदलते। संख्याएँ और जोड़ी गई तारीखें नहीं गिनी जातीं।</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>नए फ़ोल्डर नामों में शब्दों की अधिकतम संख्या तय करें। मौजूदा फ़ोल्डर, अंतर्निहित मुख्य श्रेणियाँ, आपकी श्रेणी सूचियों के नाम और सहेजे गए नाम नहीं बदलते। संख्याएँ, अंकों वाले शब्द और जोड़ी गई तारीखें नहीं गिनी जातीं।</translation>
         </message>
     </context>
     <context>

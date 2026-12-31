@@ -2,6 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "CategorizationResponseParser.hpp"
+#include "CategoryLanguage.hpp"
 #include "LocalLLMResponseSanitizer.hpp"
 #include "RemoteApiError.hpp"
 #include "ReviewNameValidator.hpp"
@@ -32,6 +33,7 @@
 #include <QPushButton>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 #include <clocale>
 #ifdef _WIN32
@@ -460,8 +462,6 @@ TEST_CASE("Folder label word limits shorten without dangling text", "[unicode-bo
         {"Vitamin E Supplements", 2, "Vitamin E"},
         {"12.03 Tax Return Documents", 2, "12.03 Tax Return"},
         {"Taxes 2024", 1, "Taxes 2024"},
-        {"Gesundheit und Fitness", 2, "Gesundheit"},
-        {"Здоровье и спорт", 2, "Здоровье"},
         {"健康与健身", 1, "健康与健身"},
         {"Health and Fitness", 0, "Health and Fitness"},
         {"", 0, ""},
@@ -472,4 +472,159 @@ TEST_CASE("Folder label word limits shorten without dangling text", "[unicode-bo
         CAPTURE(row.input, row.limit);
         CHECK(TextEncoding::limit_label_words(row.input, row.limit) == row.expected);
     }
+}
+
+TEST_CASE("Folder label word limits keep English names that are connectors elsewhere", "[unicode-boundaries][folder-words]")
+{
+    struct Row { std::string input; int limit; std::string expected; };
+    const std::vector<Row> rows{
+        {"Camper Van Conversions", 2, "Camper Van"},
+        {"Moving Van Rentals", 2, "Moving Van"},
+        {"The Met Exhibitions", 2, "The Met"},
+        {"Tool and Die Making", 3, "Tool and Die"},
+        {"Trip LA Photos", 2, "Trip LA"},
+        {"Offices DE Berlin", 2, "Offices DE"},
+        {"Offices IN Indiana", 2, "Offices IN"},
+        {"Health And Fitness", 2, "Health"},
+        {"Proof Of The Pudding", 3, "Proof"}};
+    for (const auto& row : rows) {
+        CAPTURE(row.input, row.limit);
+        CHECK(TextEncoding::limit_label_words(row.input, row.limit) == row.expected);
+    }
+    CHECK(TextEncoding::limit_label_words("Voyage LA Photos", 2, CategoryLanguage::French) == "Voyage LA");
+    CHECK(TextEncoding::limit_label_words("Camper van buiten", 2, CategoryLanguage::Dutch) == "Camper");
+}
+
+TEST_CASE("Folder label word limits do not count tokens with digits", "[unicode-boundaries][folder-words]")
+{
+    struct Row { std::string input; int limit; std::string expected; };
+    const std::vector<Row> rows{
+        {"A01 Tax Returns", 1, "A01 Tax"},
+        {"2024-Q1 Sales Reports", 1, "2024-Q1 Sales"},
+        {"Tax A01 Returns", 1, "Tax"},
+        {"3D Models", 1, "3D Models"},
+        {"A01 B02 C03", 1, "A01 B02 C03"},
+        {"01-Health and Fitness", 1, "01-Health"},
+        {"A01 The Reports", 1, "A01 The"},
+        {"Tax and 2024 Reports", 2, "Tax"}};
+    for (const auto& row : rows) {
+        CAPTURE(row.input, row.limit);
+        CHECK(TextEncoding::limit_label_words(row.input, row.limit) == row.expected);
+    }
+}
+
+TEST_CASE("Folder label word limits drop connectors in every category language", "[unicode-boundaries][folder-words]")
+{
+    struct Row { CategoryLanguage language; std::string input; std::string expected; };
+    using L = CategoryLanguage;
+    const std::vector<Row> rows{
+        {L::Afrikaans, "Gesondheid en Fiksheid", "Gesondheid"},
+        {L::Akan, "Apɔmuden ne Agumadi", "Apɔmuden"},
+        {L::Albanian, "Shëndeti dhe Sporti", "Shëndeti"},
+        {L::Amharic, "ጤና እና ስፖርት", "ጤና"},
+        {L::Arabic, "الصحة و الرياضة", "الصحة"},
+        {L::Armenian, "Առողջություն և սպորտ", "Առողջություն"},
+        {L::Assamese, "স্বাস্থ্য আৰু ক্ৰীড়া", "স্বাস্থ্য"},
+        {L::Azerbaijani, "Sağlamlıq və İdman", "Sağlamlıq"},
+        {L::Basque, "Osasuna eta Kirola", "Osasuna"},
+        {L::Belarusian, "Здароўе і спорт", "Здароўе"},
+        {L::Bengali, "স্বাস্থ্য এবং ক্রীড়া", "স্বাস্থ্য"},
+        {L::Bhojpuri, "सेहत आ खेल", "सेहत"},
+        {L::Bosnian, "Zdravlje i Sport", "Zdravlje"},
+        {L::Bulgarian, "Здраве и спорт", "Здраве"},
+        {L::Burmese, "ကျန်းမာရေး နှင့် အားကစား", "ကျန်းမာရေး"},
+        {L::Catalan, "Salut i Esport", "Salut"},
+        {L::Corsican, "Salute è Sport", "Salute"},
+        {L::Croatian, "Zdravlje i Sport", "Zdravlje"},
+        {L::Czech, "Zdraví a sport", "Zdraví"},
+        {L::Danish, "Sundhed og Motion", "Sundhed"},
+        {L::Dutch, "Gezondheid en Fitness", "Gezondheid"},
+        {L::English, "Health and Fitness", "Health"},
+        {L::Esperanto, "Sano kaj Sporto", "Sano"},
+        {L::Estonian, "Tervis ja Sport", "Tervis"},
+        {L::Finnish, "Terveys sekä Liikunta", "Terveys"},
+        {L::French, "Santé et forme", "Santé"},
+        {L::Frisian, "Sûnens en Sport", "Sûnens"},
+        {L::Galician, "Saúde e Deporte", "Saúde"},
+        {L::Georgian, "ჯანმრთელობა და სპორტი", "ჯანმრთელობა"},
+        {L::German, "Gesundheit und Fitness", "Gesundheit"},
+        {L::German, "Anleitungen zum Bauen", "Anleitungen"},
+        {L::German, "Wege zur Arbeit", "Wege"},
+        {L::Greek, "Υγεία και Άθληση", "Υγεία"},
+        {L::Gujarati, "આરોગ્ય અને રમત", "આરોગ્ય"},
+        {L::HaitianCreole, "Sante ak Espò", "Sante"},
+        {L::Hausa, "Lafiya da Wasanni", "Lafiya"},
+        {L::Hebrew, "בריאות או ספורט", "בריאות"},
+        {L::Hindi, "स्वास्थ्य और खेल", "स्वास्थ्य"},
+        {L::Hungarian, "Egészség és Sport", "Egészség"},
+        {L::Icelandic, "Myndir eða Myndbönd", "Myndir"},
+        {L::Icelandic, "Heilsa og Íþróttir", "Heilsa"},
+        {L::Igbo, "Ahụike na Egwuregwu", "Ahụike"},
+        {L::Indonesian, "Kesehatan dan Olahraga", "Kesehatan"},
+        {L::Irish, "Sláinte agus Spórt", "Sláinte"},
+        {L::Italian, "Salute e Sport", "Salute"},
+        {L::Japanese, "健康 と スポーツ", "健康"},
+        {L::Javanese, "Kesehatan lan Olahraga", "Kesehatan"},
+        {L::Kannada, "ಆರೋಗ್ಯ ಮತ್ತು ಕ್ರೀಡೆ", "ಆರೋಗ್ಯ"},
+        {L::Kazakh, "Денсаулық және Спорт", "Денсаулық"},
+        {L::Khmer, "សុខភាព និង កីឡា", "សុខភាព"},
+        {L::Kinyarwanda, "Ubuzima na Siporo", "Ubuzima"},
+        {L::Korean, "건강 및 운동", "건강"},
+        {L::Kurdish, "Tenduristî û Werziş", "Tenduristî"},
+        {L::Kyrgyz, "Ден-соолук жана Спорт", "Ден-соолук"},
+        {L::Lao, "ສຸຂະພາບ ແລະ ກິລາ", "ສຸຂະພາບ"},
+        {L::Latvian, "Veselība un Sports", "Veselība"},
+        {L::Lithuanian, "Sveikata ir Sportas", "Sveikata"},
+        {L::Luxembourgish, "Gesondheet an Sport", "Gesondheet"},
+        {L::Macedonian, "Здравје и спорт", "Здравје"},
+        {L::Malay, "Kesihatan dan Sukan", "Kesihatan"},
+        {L::Malayalam, "ആരോഗ്യം അല്ലെങ്കിൽ കായികം", "ആരോഗ്യം"},
+        {L::Maltese, "Saħħa u Sport", "Saħħa"},
+        {L::Marathi, "आरोग्य आणि खेळ", "आरोग्य"},
+        {L::Mongolian, "Эрүүл мэнд ба Спорт", "Эрүүл мэнд"},
+        {L::Nepali, "स्वास्थ्य र खेल", "स्वास्थ्य"},
+        {L::Norwegian, "Helse og Trening", "Helse"},
+        {L::Odia, "ସ୍ୱାସ୍ଥ୍ୟ ଏବଂ କ୍ରୀଡ଼ା", "ସ୍ୱାସ୍ଥ୍ୟ"},
+        {L::Pashto, "روغتیا او لوبې", "روغتیا"},
+        {L::Persian, "سلامت و ورزش", "سلامت"},
+        {L::Polish, "Zdrowie i Sport", "Zdrowie"},
+        {L::Portuguese, "Viagens em Família", "Viagens"},
+        {L::Punjabi, "ਸਿਹਤ ਅਤੇ ਖੇਡਾਂ", "ਸਿਹਤ"},
+        {L::Romanian, "Sănătate și Sport", "Sănătate"},
+        {L::Russian, "Здоровье и спорт", "Здоровье"},
+        {L::Russian, "Отчёты по проектам", "Отчёты"},
+        {L::Serbian, "Здравље и спорт", "Здравље"},
+        {L::Serbian, "Zdravlje i Sport", "Zdravlje"},
+        {L::SimplifiedChinese, "健康 与 健身", "健康"},
+        {L::Sindhi, "صحت يا راند", "صحت"},
+        {L::Sinhala, "සෞඛ්‍යය සහ ක්‍රීඩා", "සෞඛ්‍යය"},
+        {L::Slovak, "Zdravie a šport", "Zdravie"},
+        {L::Slovenian, "Zdravje in šport", "Zdravje"},
+        {L::Somali, "Caafimaad iyo Ciyaaraha", "Caafimaad"},
+        {L::Spanish, "Salud y Deporte", "Salud"},
+        {L::Swahili, "Afya na Michezo", "Afya"},
+        {L::Swedish, "Hälsa och Träning", "Hälsa"},
+        {L::Tagalog, "Kalusugan at Palakasan", "Kalusugan"},
+        {L::Tamil, "ஆரோக்கியம் மற்றும் விளையாட்டு", "ஆரோக்கியம்"},
+        {L::Telugu, "ఆరోగ్యం మరియు క్రీడలు", "ఆరోగ్యం"},
+        {L::Thai, "สุขภาพ และ กีฬา", "สุขภาพ"},
+        {L::TraditionalChinese, "健康 與 健身", "健康"},
+        {L::Turkish, "Sağlık ve Spor", "Sağlık"},
+        {L::Ukrainian, "Рецепти з фото", "Рецепти"},
+        {L::Urdu, "صحت اور کھیل", "صحت"},
+        {L::Uyghur, "ساغلاملىق ۋە تەنتەربىيە", "ساغلاملىق"},
+        {L::Uzbek, "Salomatlik va Sport", "Salomatlik"},
+        {L::Vietnamese, "Truyện và Phim", "Truyện"},
+        {L::Welsh, "Iechyd a Chwaraeon", "Iechyd"},
+        {L::Xhosa, "Impilo kunye Nemidlalo", "Impilo"},
+        {L::Yoruba, "Ìlera àti Eré", "Ìlera"},
+        {L::Zulu, "Impilo kanye Nemidlalo", "Impilo"}};
+    std::set<CategoryLanguage> covered;
+    for (const auto& row : rows) {
+        const auto words = QString::fromStdString(row.expected).split(QLatin1Char(' ')).size();
+        CAPTURE(categoryLanguageDisplay(row.language), row.input);
+        CHECK(TextEncoding::limit_label_words(row.input, static_cast<int>(words) + 1, row.language) == row.expected);
+        covered.insert(row.language);
+    }
+    CHECK(covered.size() == kCategoryLanguageCount);
 }

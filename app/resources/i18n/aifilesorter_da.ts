@@ -3862,8 +3862,8 @@ Opdater venligst for at fortsætte. Hvis du vælger at afslutte, lukkes applikat
             <translation>Ordgrænse for undermappenavne</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Angiv det maksimale antal ord i nye mappenavne. Eksisterende mapper, navne fra dine kategorilister og gemte navne ændres ikke. Tal og tilføjede datoer tæller ikke med.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Angiv det maksimale antal ord i nye mappenavne. Eksisterende mapper, indbyggede hovedkategorier, navne fra dine kategorilister og gemte navne ændres ikke. Tal, ord med cifre og tilføjede datoer tæller ikke med.</translation>
         </message>
     </context>
     <context>

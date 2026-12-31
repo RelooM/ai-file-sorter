@@ -3015,7 +3015,9 @@ TEST_CASE("Folder word limits shorten new labels independently", "[whitelist][fo
         Row{1, 0, "Health and Fitness : Running Training Plans", "Health", "Running Training Plans"},
         Row{0, 2, "Health and Fitness : Running Training Plans", "Health and Fitness", "Running Training"},
         Row{1, 1, "Garden Tools : Garden Supplies", "Garden", "General"},
-        Row{1, 1, "Aux Cables : Adapter Kits", "Aux Cables", "Adapter Kits"},
+        Row{1, 1, "Aux Cables : Adapter Kits", "Aux Cables", "Adapter"},
+        Row{1, 1, "Cable Kits : Aux Adapters", "Cable", "Aux Adapters"},
+        Row{1, 1, "Aux Cables : Aux Adapters", "Aux Cables", "Aux Adapters"},
         Row{1, 1, "Operating Systems : Linux Install Images", "Operating Systems", "Linux"},
         Row{1, 1, "Office Files : Meeting Minutes", "Documents", "Meeting"});
     CAPTURE(row.reply, row.folder, row.subfolder);
@@ -3197,4 +3199,230 @@ TEST_CASE("Folder word limits reach new folder proposals", "[whitelist][folder-w
          R"({"targetFolder":"Health and Fitness/Running Training Plans","createFolder":true})"});
     REQUIRE(run.rows.size() == 1);
     CHECK(run.rows[0].target_folder_relative_path == "Health/Running");
+}
+
+TEST_CASE("Folder word limits keep the meaning of shortened labels", "[whitelist][folder-words]")
+{
+    struct Row { std::string reply; std::string category; std::string subcategory; };
+    const auto row = GENERATE(
+        Row{"Video Games : Retro", "Video", "Retro"},
+        Row{"Music Theory : Scales", "Music", "Scales"},
+        Row{"Photo Equipment : Lenses", "Photo", "Lenses"},
+        Row{"Image Processing : Filters", "Image", "Filters"},
+        Row{"Text Adventures : Zork", "Text", "Zork"},
+        Row{"Science : Presentation Templates", "Science", "Presentation"},
+        Row{"Documents : Presentation Templates", "Documents", "Presentation"});
+    CAPTURE(row.reply);
+    TempDir config, files;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    int taxonomy_id = 0;
+    {
+        DatabaseManager database(settings.get_config_dir());
+        CategorizationService service(settings, database, nullptr);
+        const auto run = run_folder_word_case(service, files.path(), "opaque.bin", {row.reply});
+        REQUIRE(run.rows.size() == 1);
+        CHECK(run.rows[0].category == row.category);
+        CHECK(run.rows[0].subcategory == row.subcategory);
+        taxonomy_id = run.rows[0].taxonomy_id;
+        CHECK(database.resolve_category(row.category, row.subcategory).category == row.category);
+    }
+    // Review and apply resolve the stored labels again, possibly after a restart.
+    DatabaseManager reopened(settings.get_config_dir());
+    const auto later = reopened.resolve_category(row.category, row.subcategory);
+    CHECK(later.category == row.category);
+    CHECK(later.subcategory == row.subcategory);
+    CHECK(later.taxonomy_id == taxonomy_id);
+}
+
+TEST_CASE("Folder word limits keep names saved for other files", "[whitelist][folder-words]")
+{
+    struct Row { std::string reply; std::string category; std::string subcategory; };
+    const auto row = GENERATE(
+        Row{"Health and Fitness : Running Training Plans", "Health and Fitness", "Running Training Plans"},
+        Row{"Health and Fitness : Yoga Class Notes", "Health and Fitness", "Yoga"},
+        Row{"Sports : Running Training Plans", "Sports", "Running"},
+        Row{"Finance : Financial", "Finance", "Financial Documents"});
+    CAPTURE(row.reply);
+    TempDir config, files, other;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    DatabaseManager database(settings.get_config_dir());
+    REQUIRE(database.insert_or_update_file_with_categorization("a.pdf", "F", files.path().string(),
+        database.resolve_category("Health and Fitness", "Running Training Plans"), false));
+    REQUIRE(database.insert_or_update_file_with_categorization("c.pdf", "F", other.path().string(),
+        database.resolve_category("Finance", "Financial Documents"), false));
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    CategorizationService service(settings, database, nullptr);
+    const auto run = run_folder_word_case(service, files.path(), "opaque.bin", {row.reply});
+    REQUIRE(run.rows.size() == 1);
+    CHECK(run.rows[0].category == row.category);
+    CHECK(run.rows[0].subcategory == row.subcategory);
+}
+
+TEST_CASE("Folder word limits keep names of folders on disk", "[whitelist][folder-words]")
+{
+    const bool separate_destination = GENERATE(false, true);
+    struct Row { std::string reply; std::string category; std::string subcategory; };
+    const auto row = GENERATE(
+        Row{"Health and Fitness : Running Training Plans", "Health and Fitness", "Running Training Plans"},
+        Row{"Health and Fitness : Yoga Class Notes", "Health and Fitness", "Yoga"},
+        Row{"Sports : Running Training Plans", "Sports", "Running"},
+        Row{"Running Training Plans : Marathon", "Running", "Marathon"});
+    CAPTURE(separate_destination, row.reply);
+    TempDir config, files, destination;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_sort_folder(files.path().string());
+    if (separate_destination) settings.set_destination_folder(destination.path().string());
+    const auto& root = separate_destination ? destination : files;
+    std::filesystem::create_directories(root.path() / "health and fitness" / "Running Training Plans");
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const auto run = run_folder_word_case(service, files.path(), "opaque.bin", {row.reply});
+    REQUIRE(run.rows.size() == 1);
+    CHECK(run.rows[0].category == row.category);
+    CHECK(run.rows[0].subcategory == row.subcategory);
+}
+
+TEST_CASE("Folder word limits keep translated names already in use", "[whitelist][folder-words]")
+{
+    const bool on_disk = GENERATE(false, true);
+    CAPTURE(on_disk);
+    TempDir config, files;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_category_language(CategoryLanguage::French);
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    DatabaseManager database(settings.get_config_dir());
+    settings.set_sort_folder(files.path().string());
+    if (on_disk) {
+        std::filesystem::create_directories(files.path() / std::filesystem::path(u8"Santé et forme"));
+    } else {
+        const auto saved = database.resolve_category("Wellness", "Diet");
+        REQUIRE(database.upsert_category_translation(saved.taxonomy_id, CategoryLanguage::French,
+                                                     "Santé et forme", "Régimes"));
+        REQUIRE(database.insert_or_update_file_with_categorization(
+            "a.pdf", "F", files.path().string(), saved, false));
+    }
+    CategorizationService service(settings, database, nullptr);
+    const auto run = run_folder_word_case(service, files.path(), "opaque.bin",
+        {"Health : Running", R"({"category":"Santé et forme","subcategory":"Plans de course"})"});
+    REQUIRE(run.rows.size() == 1);
+    const auto stored = database.get_category_translation(run.rows[0].taxonomy_id, CategoryLanguage::French);
+    REQUIRE(stored);
+    CHECK(stored->category == "Santé et forme");
+    CHECK(stored->subcategory == "Plans");
+}
+
+TEST_CASE("Folder word limits leave fitting and saved alias names alone", "[whitelist][folder-words]")
+{
+    const std::string subcategory = GENERATE(std::string("Holidays"), std::string("Holiday Beach Trips"));
+    const int limit = GENERATE(1, 5);
+    CAPTURE(subcategory, limit);
+    TempDir config, files;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_folder_words(limit);
+    settings.set_subfolder_words(limit);
+    DatabaseManager database(settings.get_config_dir());
+    REQUIRE(database.insert_or_update_file_with_categorization("opaque.bin", "F", files.path().string(),
+        database.resolve_literal_category("Photos", subcategory), false));
+    REQUIRE(database.set_categorization_policy(files.path().string(), "opaque.bin", FileType::File,
+                                               kContentRefreshPolicy));
+    CategorizationService service(settings, database, nullptr);
+    const auto run = run_folder_word_case(service, files.path(), "opaque.bin", {"Photos : " + subcategory});
+    REQUIRE(run.rows.size() == 1);
+    CHECK(run.calls == 1);
+    CHECK(run.rows[0].category == "Photos");
+    CHECK(run.rows[0].subcategory == subcategory);
+}
+
+TEST_CASE("Folder word limits store usable translations", "[whitelist][folder-words]")
+{
+    struct Row { std::string translation; std::string category; std::string subcategory; };
+    const auto row = GENERATE(
+        Row{R"({"category":"Jardin potager","subcategory":"Jardin fleuri"})", "Jardin", "General"},
+        Row{R"({"category":"Aux câbles","subcategory":"Kits adaptateurs"})", "Aux câbles", "Kits"},
+        Row{R"({"category":"Kits adaptateurs","subcategory":"Aux câbles"})", "Kits", "Aux câbles"});
+    CAPTURE(row.translation);
+    TempDir config, files;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_category_language(CategoryLanguage::French);
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const auto run = run_folder_word_case(service, files.path(), "opaque.bin",
+                                          {"Garden : Flowers", row.translation});
+    REQUIRE(run.rows.size() == 1);
+    const auto stored = database.get_category_translation(run.rows[0].taxonomy_id, CategoryLanguage::French);
+    REQUIRE(stored);
+    CHECK(stored->category == row.category);
+    CHECK(stored->subcategory == row.subcategory);
+}
+
+TEST_CASE("Folder word limits never leave a flat subcategory list", "[whitelist][folder-words]")
+{
+    const auto language = GENERATE(CategoryLanguage::English, CategoryLanguage::French);
+    CAPTURE(categoryLanguageDisplay(language));
+    TempDir config, files;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_category_language(language);
+    settings.set_use_whitelist(true);
+    settings.set_allowed_subcategories({"Garden", "Invoices"});
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const std::string translation = R"({"category":"Jardin outils","subcategory":"Jardin"})";
+    auto run = run_folder_word_case(service, files.path(), "opaque.bin", {"Garden Tools : Garden", translation});
+    REQUIRE(run.rows.size() == 1);
+    CHECK(run.rows[0].canonical_category == "Garden Tools");
+    CHECK(run.rows[0].canonical_subcategory == "Garden");
+    if (language == CategoryLanguage::French) {
+        CHECK(run.rows[0].category == "Jardin outils");
+        CHECK(run.rows[0].subcategory == "Jardin");
+    }
+    run = run_folder_word_case(service, files.path(), "opaque.bin", {"Garden Tools : Garden", translation});
+    REQUIRE(run.rows.size() == 1);
+    CHECK(run.rows[0].canonical_subcategory == "Garden");
+    CHECK(run.calls == 0);
+}
+
+TEST_CASE("Folder word limits shorten new folder proposals in the category language", "[whitelist][folder-words]")
+{
+    TempDir config, files;
+    EnvVarGuard guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    std::filesystem::create_directories(files.path() / "Archive");
+    settings.set_sort_folder(files.path().string());
+    settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    settings.set_suggest_new_folders(true);
+    settings.set_category_language(CategoryLanguage::German);
+    settings.set_folder_words(2);
+    settings.set_subfolder_words(2);
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const auto run = run_folder_word_case(service, files.path(), "opaque.bin",
+        {"Health : Running", R"({"category":"Gesundheit","subcategory":"Laufen"})",
+         R"({"targetFolder":null,"createFolder":false})",
+         R"({"targetFolder":"Gesundheit und Fitness/Anleitungen zum Laufen","createFolder":true})"});
+    REQUIRE(run.rows.size() == 1);
+    CHECK(run.rows[0].target_folder_relative_path == "Gesundheit/Anleitungen");
 }

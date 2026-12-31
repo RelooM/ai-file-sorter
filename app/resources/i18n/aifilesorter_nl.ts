@@ -3864,8 +3864,8 @@ Werk bij om door te gaan. Als u ervoor kiest af te sluiten, wordt de toepassing 
             <translation>Woordlimiet voor submapnamen</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Stel het maximumaantal woorden in nieuwe mapnamen in. Bestaande mappen, namen uit uw categorielijsten en opgeslagen namen blijven ongewijzigd. Getallen en toegevoegde datums tellen niet mee.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Stel het maximumaantal woorden in nieuwe mapnamen in. Bestaande mappen, ingebouwde hoofdcategorieën, namen uit uw categorielijsten en opgeslagen namen blijven ongewijzigd. Getallen, woorden met cijfers en toegevoegde datums tellen niet mee.</translation>
         </message>
     </context>
     <context>

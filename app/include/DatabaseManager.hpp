@@ -157,6 +157,13 @@ public:
         get_categorization_from_db(const std::string& dir_path,
                                    const std::string& file_name,
                                    FileType file_type);
+    /**
+     * @brief Lists the distinct category and subcategory names used by saved categorizations.
+     * @param language Language to show the names in; names without a translation stay as saved.
+     * @return Distinct category/subcategory pairs from all directories.
+     */
+    std::vector<std::pair<std::string, std::string>>
+        get_saved_category_names(CategoryLanguage language = CategoryLanguage::English) const;
     void increment_taxonomy_frequency(int taxonomy_id);
     std::vector<std::pair<std::string, std::string>>
         get_taxonomy_snapshot(std::size_t max_entries,

@@ -237,9 +237,12 @@ default to 3. You can edit each suggested name during review.
 
 The same dialog limits the number of words in new folder (category) and subfolder
 (subcategory) names: 1 to 5 words, or **No limit**, which is the default. Existing
-folders, names from your category lists, the app's built-in main categories and
-saved names are not shortened. Numbers and added dates do not count, and
-connecting words such as "and" do. Changing a limit does not rename saved results.
+folders in the destination, names from your category lists, the app's built-in main
+categories and names already used by saved results are not shortened. Numbers, words
+with digits such as "A01" or "2024-Q1", and added dates do not count, and connecting
+words such as "and" do. A name stays longer than the limit when its short form cannot
+be used as a folder name. If a folder and its subfolder would get the same short name,
+the subfolder is called "General". Changing a limit does not rename saved results.
 
 Existing-folder sorting supports destination folders up to eight levels below
 the selected destination root. If the app finds a deeper folder, select a more

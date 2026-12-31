@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CategoryLanguage.hpp"
 #include "FolderTreeCatalog.hpp"
 #include "FolderWordLimits.hpp"
 #include "LLMResponseConstraint.hpp"
@@ -15,6 +16,8 @@ struct FolderTreeRoutingOptions {
     std::string new_folder_language{};
     /** @brief Word limits for NEW folder segments: category is the top level, subcategory anything deeper. */
     FolderWordLimits word_limits{};
+    /** @brief Language of NEW folder segments, used when shortening them. */
+    CategoryLanguage word_language{CategoryLanguage::English};
 };
 
 /** @brief Content-driven destination comparisons; the model, not lexical scores, chooses every finalist. */

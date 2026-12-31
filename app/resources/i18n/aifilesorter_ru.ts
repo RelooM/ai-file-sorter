@@ -3862,8 +3862,8 @@ Please update to continue. If you choose to quit, the application will close.</s
             <translation>Ограничение количества слов в имени подпапки</translation>
         </message>
         <message>
-            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
-            <translation>Задайте максимальное количество слов в именах новых папок. Существующие папки, имена из ваших списков категорий и сохранённые имена не изменяются. Числа и добавленные даты не учитываются.</translation>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Задайте максимальное количество слов в именах новых папок. Существующие папки, встроенные основные категории, имена из ваших списков категорий и сохранённые имена не изменяются. Числа, слова с цифрами и добавленные даты не учитываются.</translation>
         </message>
     </context>
     <context>
