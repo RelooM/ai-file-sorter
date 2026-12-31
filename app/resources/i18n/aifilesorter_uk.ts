@@ -3835,6 +3835,38 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Встановіть максимальну кількість описових слів у запропонованих іменах файлів документів (3–6). Додані дати та інші відомості можуть зробити повну назву довшою.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Максимальна кількість слів у назві теки</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Теки</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Підтеки</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Без обмежень</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 слово</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Обмеження кількості слів у назві теки</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Обмеження кількості слів у назві підтеки</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>Задайте максимальну кількість слів у назвах нових тек. Наявні теки, назви з ваших списків категорій і збережені назви не змінюються. Числа й додані дати не враховуються.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

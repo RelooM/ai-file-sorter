@@ -31,4 +31,11 @@ bool contains_letter(std::string_view text);
 bool label_within_limits(std::string_view text);
 /** @brief Lowercase Unicode letters/digits/attached marks with safe underscore separators. @param text UTF-8 place name. */
 std::string place_slug(std::string_view text);
+/**
+ * @brief Shorten a folder label to a maximum number of words without leaving dangling text.
+ * @param label UTF-8 label. Only tokens containing a letter count as words.
+ * @param max_words Maximum word count; zero or less means no limit.
+ * @return The input bytes unchanged when unlimited, malformed or already within the limit.
+ */
+std::string limit_label_words(std::string_view label, int max_words);
 }

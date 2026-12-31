@@ -19,11 +19,11 @@ constexpr int kDialogWidth = 650;
 constexpr int kDialogHeight = 640;
 constexpr int kMinimumDialogWidth = 440;
 
-QSlider* make_word_slider(QWidget* parent, const QString& name, int value)
+QSlider* make_word_slider(QWidget* parent, const QString& name, int value, int minimum, int maximum)
 {
     auto* slider = new QSlider(Qt::Horizontal, parent);
     slider->setObjectName(name);
-    slider->setRange(kMinimumFilenameWords, kMaximumFilenameWords);
+    slider->setRange(minimum, maximum);
     slider->setSingleStep(1);
     slider->setPageStep(1);
     slider->setTickInterval(1);
@@ -68,14 +68,33 @@ SortingRulesDialog::SortingRulesDialog(Settings& settings, QWidget* parent)
     image_value_ = new QLabel(filename_group_);
     document_value_ = new QLabel(filename_group_);
     image_slider_ = make_word_slider(filename_group_, QStringLiteral("imageFilenameWordsSlider"),
-                                     settings.get_image_filename_words());
+                                     settings.get_image_filename_words(),
+                                     kMinimumFilenameWords, kMaximumFilenameWords);
     document_slider_ = make_word_slider(filename_group_, QStringLiteral("documentFilenameWordsSlider"),
-                                        settings.get_document_filename_words());
+                                        settings.get_document_filename_words(),
+                                        kMinimumFilenameWords, kMaximumFilenameWords);
     image_label_->setBuddy(image_slider_);
     document_label_->setBuddy(document_slider_);
     form->addRow(image_label_, make_slider_row(image_slider_, image_value_, filename_group_));
     form->addRow(document_label_, make_slider_row(document_slider_, document_value_, filename_group_));
     content_layout->addWidget(filename_group_);
+
+    folder_group_ = new QGroupBox(content);
+    auto* folder_form = new QFormLayout(folder_group_);
+    folder_form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    folder_label_ = new QLabel(folder_group_);
+    subfolder_label_ = new QLabel(folder_group_);
+    folder_value_ = new QLabel(folder_group_);
+    subfolder_value_ = new QLabel(folder_group_);
+    folder_slider_ = make_word_slider(folder_group_, QStringLiteral("folderWordsSlider"),
+                                      settings.get_folder_words(), kNoFolderWordLimit, kMaximumFolderWords);
+    subfolder_slider_ = make_word_slider(folder_group_, QStringLiteral("subfolderWordsSlider"),
+                                         settings.get_subfolder_words(), kNoFolderWordLimit, kMaximumFolderWords);
+    folder_label_->setBuddy(folder_slider_);
+    subfolder_label_->setBuddy(subfolder_slider_);
+    folder_form->addRow(folder_label_, make_slider_row(folder_slider_, folder_value_, folder_group_));
+    folder_form->addRow(subfolder_label_, make_slider_row(subfolder_slider_, subfolder_value_, folder_group_));
+    content_layout->addWidget(folder_group_);
     content_layout->addStretch();
     scroll->setWidget(content);
     layout->addWidget(scroll);
@@ -90,6 +109,14 @@ SortingRulesDialog::SortingRulesDialog(Settings& settings, QWidget* parent)
     });
     connect(document_slider_, &QSlider::valueChanged, this, [this, &settings](int words) {
         settings.set_document_filename_words(words);
+        retranslate();
+    });
+    connect(folder_slider_, &QSlider::valueChanged, this, [this, &settings](int words) {
+        settings.set_folder_words(words);
+        retranslate();
+    });
+    connect(subfolder_slider_, &QSlider::valueChanged, this, [this, &settings](int words) {
+        settings.set_subfolder_words(words);
         retranslate();
     });
     retranslate();
@@ -112,8 +139,12 @@ void SortingRulesDialog::showEvent(QShowEvent* event)
 {
     const QSignalBlocker image_blocker(image_slider_);
     const QSignalBlocker document_blocker(document_slider_);
+    const QSignalBlocker folder_blocker(folder_slider_);
+    const QSignalBlocker subfolder_blocker(subfolder_slider_);
     image_slider_->setValue(settings_.get_image_filename_words());
     document_slider_->setValue(settings_.get_document_filename_words());
+    folder_slider_->setValue(settings_.get_folder_words());
+    subfolder_slider_->setValue(settings_.get_subfolder_words());
     retranslate();
     QDialog::showEvent(event);
 }
@@ -130,4 +161,19 @@ void SortingRulesDialog::retranslate()
     document_slider_->setToolTip(tr("Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer."));
     image_slider_->setAccessibleName(tr("Image filename word limit"));
     document_slider_->setAccessibleName(tr("Document filename word limit"));
+
+    const auto limit_text = [](int words) {
+        if (words == kNoFolderWordLimit) return tr("No limit");
+        return words == 1 ? tr("1 word") : tr("%1 words").arg(words);
+    };
+    folder_group_->setTitle(tr("Maximum folder name words"));
+    folder_label_->setText(tr("Folders"));
+    subfolder_label_->setText(tr("Subfolders"));
+    folder_value_->setText(limit_text(folder_slider_->value()));
+    subfolder_value_->setText(limit_text(subfolder_slider_->value()));
+    const QString folder_tooltip = tr("Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.");
+    folder_slider_->setToolTip(folder_tooltip);
+    subfolder_slider_->setToolTip(folder_tooltip);
+    folder_slider_->setAccessibleName(tr("Folder name word limit"));
+    subfolder_slider_->setAccessibleName(tr("Subfolder name word limit"));
 }

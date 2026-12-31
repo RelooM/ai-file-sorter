@@ -368,6 +368,15 @@ Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "Taxonomy*,Dat
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[sorting-rules],[content-routing]"`.
 
+Folder and subfolder word limits (`[folder-words]`):
+- `test_unicode_boundaries.cpp`: labels are shortened without dangling separators, brackets or connecting words; unlimited, fitting and malformed labels keep their bytes.
+- `test_sorting_rules.cpp`: both settings default to **No limit**, persist independently within 0 to 5, and are mirrored by the dialog sliders.
+- `test_whitelist_and_prompt.cpp`: prompts are unchanged without a limit; new labels and translations are shortened; allowed-list names, built-in main categories and unusable shortenings are kept; over-limit examples are not offered.
+- `test_cache_interactions.cpp`: changing a limit never renames a saved category, also when content is analyzed again.
+- `test_folder_tree_llm_router.cpp`: only the proposal request gains the rule and only new folder segments are shortened.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-words]"`.
+
 New-folder language coverage (`[folder-language]`):
 - `test_folder_tree_llm_router.cpp`: only the proposal request gains the language instruction, it reaches the local prompt builder, and non-ASCII folder names are accepted.
 - `test_content_context_routing.cpp`: saved suggestions are reused only in the language that named them; legacy rows count as English and routes to folders on disk are always reused. A failed, stopped or empty folder choice never erases a saved category, name or route.

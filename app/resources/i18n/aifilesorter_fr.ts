@@ -3835,6 +3835,38 @@ Veuillez mettre à jour pour continuer. Si vous choisissez de quitter, l'applica
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Définissez le nombre maximum de mots descriptifs dans les noms de fichiers de document suggérés (3 à 6). Les dates et autres détails ajoutés peuvent allonger le nom complet.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Nombre maximal de mots du nom de dossier</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Dossiers</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Sous-dossiers</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Aucune limite</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 mot</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Limite de mots des noms de dossiers</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Limite de mots des noms de sous-dossiers</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>Définissez le nombre maximal de mots des nouveaux noms de dossiers. Les dossiers existants, les noms de vos listes de catégories et les noms enregistrés restent inchangés. Les nombres et les dates ajoutées ne comptent pas.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

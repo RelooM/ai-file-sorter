@@ -343,4 +343,12 @@ std::optional<std::string> preferred_main_category_for_file_name(const std::stri
     return preferred_document_main_category_for_extension(extract_extension_lower(file_name));
 }
 
+bool is_builtin_main_category(const std::string& label)
+{
+    const std::string lowered = to_lower_copy(label);
+    const auto matches = [&lowered](const std::string& category) { return to_lower_copy(category) == lowered; };
+    return std::any_of(generic_categories().begin(), generic_categories().end(), matches) ||
+           std::any_of(document_categories().begin(), document_categories().end(), matches);
+}
+
 } // namespace FileCategoryPolicy

@@ -52,4 +52,11 @@ bool is_supported_document_file_name(const std::string& file_name);
  */
 std::optional<std::string> preferred_main_category_for_file_name(const std::string& file_name);
 
+/**
+ * @brief Returns whether a label is one of the app's own main categories.
+ * @param label Main category label, compared case-insensitively.
+ * @return True for the built-in generic and document categories.
+ */
+bool is_builtin_main_category(const std::string& label);
+
 } // namespace FileCategoryPolicy

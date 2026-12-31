@@ -10,7 +10,7 @@ class QSlider;
 class QShowEvent;
 class Settings;
 
-/** @brief Hosts sorting controls and independent content-derived filename limits. */
+/** @brief Hosts sorting controls and independent filename and new-folder word limits. */
 class SortingRulesDialog final : public QDialog {
     Q_DECLARE_TR_FUNCTIONS(SortingRulesDialog)
 
@@ -53,4 +53,11 @@ private:
     QLabel* document_value_{nullptr};
     QSlider* image_slider_{nullptr};
     QSlider* document_slider_{nullptr};
+    QGroupBox* folder_group_{nullptr};
+    QLabel* folder_label_{nullptr};
+    QLabel* subfolder_label_{nullptr};
+    QLabel* folder_value_{nullptr};
+    QLabel* subfolder_value_{nullptr};
+    QSlider* folder_slider_{nullptr};
+    QSlider* subfolder_slider_{nullptr};
 };

@@ -399,3 +399,94 @@ TEST_CASE("Folder proposals accept non-ASCII folder names", "[llm-routing][folde
     CHECK(result->relative_path == name);
     CHECK(result->suggested_new);
 }
+
+TEST_CASE("Folder word limits change only the new folder proposal request", "[llm-routing][folder-words]")
+{
+    const FolderTreeCatalog::Catalog catalog({{"Finance", 1}, {"Finance/Invoices", 2}});
+    const auto run = [&](FolderWordLimits limits) {
+        std::vector<std::string> contexts;
+        FolderTreeRoutingOptions options;
+        options.word_limits = limits;
+        const auto result = FolderTreeLLMRouter::select(catalog, true, "Finance", "Forecasts", {},
+            [&](const auto& context, const auto&) {
+                contexts.push_back(context);
+                return contexts.size() == 1 ? std::string(R"({"targetFolder":null,"createFolder":false})")
+                                            : selected("Finance/Forecasts", true);
+            }, {}, options);
+        REQUIRE(result);
+        REQUIRE(contexts.size() == 2);
+        return contexts;
+    };
+
+    const auto unlimited = run({});
+    const auto limited = run({2, 1});
+    CHECK(limited[0] == unlimited[0]);
+    REQUIRE(limited[1].size() > unlimited[1].size());
+    CHECK(limited[1].compare(0, unlimited[1].size(), unlimited[1]) == 0);
+    const auto instruction = limited[1].substr(unlimited[1].size());
+    CHECK(instruction.find("NEW folder") != std::string::npos);
+    CHECK(instruction.find("at most 2 words") != std::string::npos);
+    CHECK(instruction.find("at most 1 word.") != std::string::npos);
+    CHECK(instruction.find("existing folder names and folder numbers unchanged") != std::string::npos);
+    CHECK(LocalLLMPromptBuilder::build_user_prompt("report.pdf", "report.pdf", FileType::File, limited[1])
+              .find(instruction) != std::string::npos);
+
+    const auto top_only = run({3, 0})[1].substr(unlimited[1].size());
+    CHECK(top_only.find("at most 3 words") != std::string::npos);
+    CHECK(top_only.find("Deeper") == std::string::npos);
+    const auto deeper_only = run({0, 3})[1].substr(unlimited[1].size());
+    CHECK(deeper_only.find("at most 3 words") != std::string::npos);
+    CHECK(deeper_only.find("Top-level") == std::string::npos);
+}
+
+TEST_CASE("Folder word limits shorten only new folder segments", "[llm-routing][folder-words]")
+{
+    struct Row { std::string proposal; std::string expected; bool exists; };
+    const auto row = GENERATE(
+        Row{"Personal Finance Records/Yearly Tax Returns", "Personal Finance Records/Yearly", false},
+        Row{"personal finance records/Yearly Tax Returns", "Personal Finance Records/Yearly", false},
+        Row{"Travel Plans/Summer Trip", "Travel/Summer", false},
+        Row{"Garden Tools/Garden Supplies", "Garden", false},
+        Row{"Finance/Tax Return Forms", "Finance/Tax", true});
+    CAPTURE(row.proposal);
+    const FolderTreeCatalog::Catalog catalog(
+        {{"Personal Finance Records", 1}, {"Finance", 1}, {"Finance/Tax", 2}});
+    FolderTreeRoutingOptions options;
+    options.word_limits = {1, 1};
+    int calls = 0;
+    const auto result = FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [&](const auto&, const auto&) {
+            return ++calls == 1 ? std::string(R"({"targetFolder":null,"createFolder":false})")
+                                : selected(row.proposal, true);
+        }, {}, options);
+    REQUIRE(result);
+    CHECK(result->relative_path == row.expected);
+    CHECK(result->exists == row.exists);
+    CHECK(result->suggested_new == !row.exists);
+}
+
+TEST_CASE("Folder word limits keep long folders picked by comparison", "[llm-routing][folder-words]")
+{
+    const std::string pending = "Personal Finance Records/Yearly Tax Return Documents";
+    const FolderTreeCatalog::Catalog catalog({{"Personal Finance Records", 1}, {pending, 2}});
+    FolderTreeRoutingOptions options;
+    options.word_limits = {1, 1};
+    const auto result = FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [&](const auto&, const auto&) { return selected(pending); }, {}, options);
+    REQUIRE(result);
+    CHECK(result->relative_path == pending);
+}
+
+TEST_CASE("Folder proposals are untouched without word limits", "[llm-routing][folder-words]")
+{
+    const FolderTreeCatalog::Catalog catalog({{"Finance", 1}});
+    const std::string proposal = "finance/Yearly Tax Return Forms";
+    int calls = 0;
+    const auto result = FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [&](const auto&, const auto&) {
+            return ++calls == 1 ? std::string(R"({"targetFolder":null,"createFolder":false})")
+                                : selected(proposal, true);
+        });
+    REQUIRE(result);
+    CHECK(result->relative_path == proposal);
+}

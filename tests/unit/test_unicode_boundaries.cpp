@@ -443,3 +443,33 @@ TEST_CASE("Bundled startup progress and standard button translations change and 
         CHECK(buttons.button(QDialogButtonBox::Cancel)->text() != "Cancel");
     }
 }
+
+TEST_CASE("Folder label word limits shorten without dangling text", "[unicode-boundaries][folder-words]")
+{
+    struct Row { std::string input; int limit; std::string expected; };
+    const std::vector<Row> rows{
+        {"Health and Fitness", 2, "Health"},
+        {"Health_and_Fitness", 2, "Health"},
+        {"Tools & Games", 1, "Tools"},
+        {"Tools & Games", 2, "Tools & Games"},
+        {"Bills, Receipts", 1, "Bills"},
+        {"Photos (Summer Trip)", 2, "Photos"},
+        {"(Summer Trip)", 1, "Summer"},
+        {"and Fitness", 1, "and"},
+        {"C++ Projects", 1, "C++"},
+        {"Vitamin E Supplements", 2, "Vitamin E"},
+        {"12.03 Tax Return Documents", 2, "12.03 Tax Return"},
+        {"Taxes 2024", 1, "Taxes 2024"},
+        {"Gesundheit und Fitness", 2, "Gesundheit"},
+        {"Здоровье и спорт", 2, "Здоровье"},
+        {"健康与健身", 1, "健康与健身"},
+        {"Health and Fitness", 0, "Health and Fitness"},
+        {"", 0, ""},
+        {"", 2, ""},
+        {"\xFF Health and Fitness", 0, "\xFF Health and Fitness"},
+        {"\xFF Health and Fitness", 1, "\xFF Health and Fitness"}};
+    for (const auto& row : rows) {
+        CAPTURE(row.input, row.limit);
+        CHECK(TextEncoding::limit_label_words(row.input, row.limit) == row.expected);
+    }
+}

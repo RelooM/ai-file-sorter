@@ -3,6 +3,7 @@
 
 #include "Types.hpp"
 #include "DatabaseManager.hpp"
+#include "FolderWordLimits.hpp"
 #include "FolderStructurePluginProfile.hpp"
 
 #include <atomic>
@@ -208,10 +209,40 @@ private:
                                        FileType file_type = FileType::File) const;
     DatabaseManager::ResolvedCategory localize_resolved_category(
         ILLMClient& llm,
-        const DatabaseManager::ResolvedCategory& resolved) const;
+        const DatabaseManager::ResolvedCategory& resolved,
+        const FolderWordLimits& limits = {}) const;
     std::optional<DatabaseManager::ResolvedCategory> translate_resolved_category(
         ILLMClient& llm,
-        const DatabaseManager::ResolvedCategory& resolved) const;
+        const DatabaseManager::ResolvedCategory& resolved,
+        const FolderWordLimits& limits = {}) const;
+    /**
+     * @brief Word limits that apply to one pair; names from allowed lists and built-in categories are exempt.
+     * @param category Main category label.
+     * @param subcategory Subcategory label.
+     * @return Configured limits, with zero for each exempt label.
+     */
+    FolderWordLimits word_limits_for(const std::string& category, const std::string& subcategory) const;
+    /**
+     * @brief Checks whether a learned or recent pair may be offered as an example.
+     * @param category Main category label.
+     * @param subcategory Subcategory label.
+     * @return True when the configured limits would shorten neither label.
+     */
+    bool labels_fit_word_limits(const std::string& category, const std::string& subcategory) const;
+    /**
+     * @brief Shortens the new names in a model reply, keeping names already saved for the item.
+     * @param category Main category, updated in place.
+     * @param subcategory Subcategory, updated in place.
+     * @param dir_path Directory used to look up the saved row.
+     * @param item_name File or folder name used to look up the saved row.
+     * @param file_type File or directory.
+     * @return Limits that were applied, for translation and taxonomy resolution.
+     */
+    FolderWordLimits shorten_new_labels(std::string& category,
+                                        std::string& subcategory,
+                                        const std::string& dir_path,
+                                        const std::string& item_name,
+                                        FileType file_type) const;
     /**
      * @brief Runs the categorization flow with cache handling for a single entry.
      * @param llm LLM client used for the request.
@@ -449,6 +480,7 @@ private:
         bool is_local_llm,
         const std::string& display_name,
         const std::string& display_path,
+        const std::string& dir_path,
         const std::string& prompt_name,
         const std::string& prompt_path,
         FileType file_type,

@@ -3835,6 +3835,38 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>सुझाए गए दस्तावेज़ फ़ाइलनामों में वर्णनात्मक शब्दों की अधिकतम संख्या सेट करें (3 से 6)। जोड़ी गई तिथियाँ और अन्य विवरण नाम को लंबा कर सकते हैं।</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>फ़ोल्डर नाम में शब्दों की अधिकतम संख्या</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>फ़ोल्डर</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>सबफ़ोल्डर</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>कोई सीमा नहीं</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 शब्द</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>फ़ोल्डर नाम की शब्द सीमा</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>सबफ़ोल्डर नाम की शब्द सीमा</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>नए फ़ोल्डर नामों में शब्दों की अधिकतम संख्या तय करें। मौजूदा फ़ोल्डर, आपकी श्रेणी सूचियों के नाम और सहेजे गए नाम नहीं बदलते। संख्याएँ और जोड़ी गई तारीखें नहीं गिनी जातीं।</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

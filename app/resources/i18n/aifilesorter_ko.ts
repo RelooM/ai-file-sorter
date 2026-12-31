@@ -3835,6 +3835,38 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>제안된 문서 파일 이름에 들어갈 설명 단어의 최대 개수를 설정합니다(3~6). 날짜 등 추가 정보로 인해 전체 이름은 더 길어질 수 있습니다.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>폴더 이름의 최대 단어 수</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>폴더</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>하위 폴더</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>제한 없음</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1개 단어</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>폴더 이름 단어 수 제한</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>하위 폴더 이름 단어 수 제한</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>새 폴더 이름의 최대 단어 수를 설정합니다. 기존 폴더, 카테고리 목록의 이름, 저장된 이름은 바뀌지 않습니다. 숫자와 추가된 날짜는 세지 않습니다.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

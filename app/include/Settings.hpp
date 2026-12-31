@@ -6,6 +6,7 @@
 #include <Language.hpp>
 #include <CategoryLanguage.hpp>
 #include "FilenameWordLimits.hpp"
+#include "FolderWordLimits.hpp"
 #include <string>
 #include <filesystem>
 #include <vector>
@@ -311,6 +312,26 @@ public:
      * @param words Maximum word count from three to six.
      */
     void set_image_filename_words(int words);
+    /**
+     * @brief Returns the word limit for new folder (category) names.
+     * @return Zero for no limit, otherwise one to five words.
+     */
+    int get_folder_words() const;
+    /**
+     * @brief Sets the folder name word limit, clamped to the supported range.
+     * @param words Zero for no limit, otherwise one to five words.
+     */
+    void set_folder_words(int words);
+    /**
+     * @brief Returns the word limit for new subfolder (subcategory) names.
+     * @return Zero for no limit, otherwise one to five words.
+     */
+    int get_subfolder_words() const;
+    /**
+     * @brief Sets the subfolder name word limit, clamped to the supported range.
+     * @param words Zero for no limit, otherwise one to five words.
+     */
+    void set_subfolder_words(int words);
     /**
      * @brief Returns whether image filename suggestions should include EXIF date/place prefixes.
      * @return True when EXIF date/place prefixes are enabled for image rename suggestions.
@@ -765,6 +786,8 @@ private:
     bool analyze_documents_by_content{false};
     bool offer_rename_documents{false};
     int document_filename_words{kDefaultFilenameWords};
+    int folder_words{kNoFolderWordLimit};
+    int subfolder_words{kNoFolderWordLimit};
     bool document_options_expanded{false};
     bool rename_documents_only{false};
     bool process_documents_only{false};

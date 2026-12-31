@@ -3833,6 +3833,38 @@ Päivitä jatkaaksesi. Jos päätät lopettaa, sovellus sulkeutuu.</translation>
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Aseta enimmäismäärä kuvaavia sanoja ehdotettuihin asiakirjatiedostonimiin (3–6). Lisätyt päivämäärät ja muut tiedot voivat pidentää koko nimeä.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Kansion nimen sanojen enimmäismäärä</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Kansiot</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Alikansiot</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Ei rajaa</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 sana</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Kansioiden nimien sanaraja</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Alikansioiden nimien sanaraja</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>Määritä uusien kansioiden nimien sanojen enimmäismäärä. Olemassa olevat kansiot, luokkaluetteloidesi nimet ja tallennetut nimet pysyvät ennallaan. Numeroita ja lisättyjä päivämääriä ei lasketa.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

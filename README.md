@@ -235,6 +235,12 @@ Open **Sorting rules...** to adjust categorization preferences and the separate
 image and document filename word limits. Both limits range from 3 to 6 words and
 default to 3. You can edit each suggested name during review.
 
+The same dialog limits the number of words in new folder (category) and subfolder
+(subcategory) names: 1 to 5 words, or **No limit**, which is the default. Existing
+folders, names from your category lists, the app's built-in main categories and
+saved names are not shortened. Numbers and added dates do not count, and
+connecting words such as "and" do. Changing a limit does not rename saved results.
+
 Existing-folder sorting supports destination folders up to eight levels below
 the selected destination root. If the app finds a deeper folder, select a more
 specific destination root or reorganize the indicated branch before starting.

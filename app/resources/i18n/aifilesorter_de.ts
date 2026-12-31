@@ -3834,6 +3834,38 @@ Bitte aktualisieren Sie, um fortzufahren. Wenn Sie Beenden wählen, wird die Anw
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Legen Sie die maximale Anzahl beschreibender Wörter für vorgeschlagene Dateinamen von Dokumenten fest (3 bis 6). Hinzugefügte Datumsangaben und weitere Details können den vollständigen Namen verlängern.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Maximale Wortanzahl im Ordnernamen</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Ordner</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Unterordner</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Keine Begrenzung</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 Wort</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Wortgrenze für Ordnernamen</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Wortgrenze für Unterordnernamen</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>Legen Sie die maximale Anzahl von Wörtern in neuen Ordnernamen fest. Vorhandene Ordner, Namen aus Ihren Kategorielisten und gespeicherte Namen bleiben unverändert. Zahlen und hinzugefügte Datumsangaben zählen nicht.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

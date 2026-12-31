@@ -11,12 +11,14 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QDialog>
+#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QSettings>
 #include <QSlider>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <algorithm>
 #include <fstream>
 
 namespace {
@@ -119,6 +121,7 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     Settings stored;
     stored.set_image_filename_words(5);
     stored.set_document_filename_words(4);
+    stored.set_folder_words(2);
     REQUIRE(stored.save());
     Settings settings;
     MainApp window(settings, false);
@@ -149,6 +152,28 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     CHECK(images->maximum() == 6);
     CHECK(documents->minimum() == 3);
     CHECK(documents->maximum() == 6);
+    auto* folders = dialog->findChild<QSlider*>(QStringLiteral("folderWordsSlider"));
+    auto* subfolders = dialog->findChild<QSlider*>(QStringLiteral("subfolderWordsSlider"));
+    REQUIRE(folders);
+    REQUIRE(subfolders);
+    CHECK(folders->minimum() == 0);
+    CHECK(folders->maximum() == 5);
+    CHECK(subfolders->minimum() == 0);
+    CHECK(subfolders->maximum() == 5);
+    CHECK(folders->value() == 2);
+    CHECK(subfolders->value() == 0);
+    const auto shows = [dialog](const QString& text) {
+        const auto labels = dialog->findChildren<QLabel*>();
+        return std::any_of(labels.begin(), labels.end(), [&text](const QLabel* label) { return label->text() == text; });
+    };
+    CHECK(shows(QStringLiteral("No limit")));
+    CHECK(shows(QStringLiteral("2 words")));
+    folders->setValue(1);
+    subfolders->setValue(5);
+    CHECK(settings.get_folder_words() == 1);
+    CHECK(settings.get_subfolder_words() == 5);
+    CHECK(shows(QStringLiteral("1 word")));
+    CHECK_FALSE(shows(QStringLiteral("No limit")));
     images->setValue(6);
     documents->setValue(4);
     CHECK(settings.get_image_filename_words() == 6);
@@ -158,12 +183,20 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     REQUIRE(reloaded.load());
     CHECK(reloaded.get_image_filename_words() == 6);
     CHECK(reloaded.get_document_filename_words() == 4);
+    CHECK(reloaded.get_folder_words() == 1);
+    CHECK(reloaded.get_subfolder_words() == 5);
     settings.set_document_filename_words(5);
+    settings.set_folder_words(0);
+    settings.set_subfolder_words(3);
     action->trigger();
     QApplication::processEvents();
     CHECK(dialog->isVisible());
     CHECK(images->value() == 6);
     CHECK(documents->value() == 5);
+    CHECK(folders->value() == 0);
+    CHECK(subfolders->value() == 3);
+    CHECK(shows(QStringLiteral("No limit")));
+    CHECK(shows(QStringLiteral("3 words")));
     dialog->close();
     MainAppTestAccess::set_analysis_in_progress(window, true);
     CHECK_FALSE(button->isEnabled());
@@ -171,4 +204,36 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     MainAppTestAccess::set_analysis_in_progress(window, false);
     CHECK(button->isEnabled());
     CHECK(action->isEnabled());
+}
+
+TEST_CASE("Folder word limits default to no limit and persist within bounds", "[sorting-rules][folder-words]")
+{
+    TempDir temp;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", temp.path().string());
+    Settings settings;
+    CHECK(settings.get_folder_words() == 0);
+    CHECK(settings.get_subfolder_words() == 0);
+    settings.set_folder_words(2);
+    CHECK(settings.get_folder_words() == 2);
+    CHECK(settings.get_subfolder_words() == 0);
+    settings.set_subfolder_words(4);
+    REQUIRE(settings.save());
+    Settings reloaded;
+    REQUIRE(reloaded.load());
+    CHECK(reloaded.get_folder_words() == 2);
+    CHECK(reloaded.get_subfolder_words() == 4);
+    reloaded.set_folder_words(-1);
+    reloaded.set_subfolder_words(99);
+    CHECK(reloaded.get_folder_words() == 0);
+    CHECK(reloaded.get_subfolder_words() == 5);
+
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    QSettings config(QString::fromStdString(path.string()), QSettings::IniFormat);
+    config.setValue(QStringLiteral("Settings/FolderWords"), QStringLiteral("not-a-number"));
+    config.setValue(QStringLiteral("Settings/SubfolderWords"), 99);
+    config.sync();
+    Settings invalid;
+    REQUIRE(invalid.load());
+    CHECK(invalid.get_folder_words() == 0);
+    CHECK(invalid.get_subfolder_words() == 5);
 }

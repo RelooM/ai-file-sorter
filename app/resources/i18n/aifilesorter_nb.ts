@@ -3833,6 +3833,38 @@ Oppdater for å fortsette. Hvis du velger å avslutte, lukkes applikasjonen.</tr
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Angi maksimalt antall beskrivende ord i foreslåtte filnavn for dokumenter (3 til 6). Tilføyde datoer og andre detaljer kan gjøre hele navnet lengre.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Maksimalt antall ord i mappenavn</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Mapper</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Undermapper</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Ingen grense</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 ord</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Ordgrense for mappenavn</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Ordgrense for undermappenavn</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>Angi det største antallet ord i nye mappenavn. Eksisterende mapper, navn fra kategorilistene dine og lagrede navn forblir uendret. Tall og tilføyde datoer teller ikke.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

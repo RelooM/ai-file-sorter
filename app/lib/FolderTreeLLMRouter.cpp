@@ -1,11 +1,13 @@
 #include "FolderTreeLLMRouter.hpp"
 #include "FolderTreeSelectionContract.hpp"
 #include "LLMErrors.hpp"
+#include "TextEncoding.hpp"
 
 #include <array>
 #include <algorithm>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QString>
 
 namespace {
 // Bound remote comparisons, but let measured token budgets split smaller local catalogs only when needed.
@@ -90,6 +92,56 @@ struct Comparison {
         return compare(catalog.entries(), context).selection;
     }
 
+    std::string new_folder_limit_instruction() const
+    {
+        const auto at_most = [](int words) {
+            return "at most " + std::to_string(words) + (words == 1 ? " word." : " words.");
+        };
+        std::string instruction;
+        if (options.word_limits.category > 0) {
+            instruction += "Top-level NEW folder names: " + at_most(options.word_limits.category) + "\n";
+        }
+        if (options.word_limits.subcategory > 0) {
+            instruction += "Deeper NEW folder names: " + at_most(options.word_limits.subcategory) + "\n";
+        }
+        if (instruction.empty()) return instruction;
+        return "\nNew folder name limits:\n" + instruction +
+               "Copy existing folder names and folder numbers unchanged.\n";
+    }
+
+    /** Shorten only the segments of a proposal that no existing or pending folder already uses. */
+    FolderTreeCatalog::Selection shorten_new_segments(FolderTreeCatalog::Selection selection) const
+    {
+        if (options.word_limits.category <= 0 && options.word_limits.subcategory <= 0) return selection;
+        const auto same_name = [](const std::string& left, const std::string& right) {
+            return QString::fromStdString(left).compare(QString::fromStdString(right), Qt::CaseInsensitive) == 0;
+        };
+        const std::string& proposed = selection.relative_path;
+        std::string path;
+        std::string parent;
+        std::size_t depth = 0;
+        for (std::size_t begin = 0; begin < proposed.size(); ++depth) {
+            const auto end = std::min(proposed.find('/', begin), proposed.size());
+            std::string segment = proposed.substr(begin, end - begin);
+            begin = end + 1;
+            const std::string prefix = path.empty() ? std::string() : path + "/";
+            auto existing = catalog.find_existing(prefix + segment);
+            if (!existing) {
+                const auto shorter = TextEncoding::limit_label_words(
+                    segment, depth == 0 ? options.word_limits.category : options.word_limits.subcategory);
+                if (shorter != segment) {
+                    if (same_name(shorter, parent)) continue;
+                    segment = shorter;
+                    existing = catalog.find_existing(prefix + segment);
+                }
+            }
+            path = existing ? *existing : prefix + segment;
+            parent = path.substr(path.find_last_of('/') + 1);
+        }
+        if (path == proposed) return selection;
+        return FolderTreeCatalog::resolve_target_path(path, catalog, true).value_or(selection);
+    }
+
     std::optional<FolderTreeCatalog::Selection> propose() const
     {
         auto context = FolderTreeCatalog::build_candidate_prompt_context(
@@ -101,6 +153,7 @@ struct Comparison {
                 ", translating English preliminary labels. Copy existing parent folder names exactly as listed, "
                 "without translating them. Keep proper nouns, identifiers and folder numbers unchanged.\n";
         }
+        context += new_folder_limit_instruction();
         if (options.compare_purpose) context += FolderTreeSelectionContract::purpose_comparison_instruction();
         const auto constraint = FolderTreeSelectionContract::proposal_constraint();
         for (int attempt = 0; attempt < kResponseAttempts; ++attempt) {
@@ -108,6 +161,7 @@ struct Comparison {
             if (selected && selected->exists && options.verify_existing_proposals) {
                 return reconsider(selected->relative_path);
             }
+            if (selected && !selected->exists) selected = shorten_new_segments(*selected);
             if (selected && validate) selected = validate(*selected);
             if (selected) return selected;
             context += "\nInvalid proposal: return exactly targetFolder as a nonempty new relative path "

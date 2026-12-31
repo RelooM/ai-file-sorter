@@ -3835,6 +3835,38 @@ Werk bij om door te gaan. Als u ervoor kiest af te sluiten, wordt de toepassing 
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Stel het maximumaantal beschrijvende woorden in voor voorgestelde bestandsnamen van documenten (3 tot 6). Toegevoegde datums en andere details kunnen de volledige naam langer maken.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Maximumaantal woorden in mapnamen</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Mappen</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Submappen</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Geen limiet</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 woord</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Woordlimiet voor mapnamen</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Woordlimiet voor submapnamen</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, names from your category lists and saved names stay unchanged. Numbers and added dates do not count.</source>
+            <translation>Stel het maximumaantal woorden in nieuwe mapnamen in. Bestaande mappen, namen uit uw categorielijsten en opgeslagen namen blijven ongewijzigd. Getallen en toegevoegde datums tellen niet mee.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>
