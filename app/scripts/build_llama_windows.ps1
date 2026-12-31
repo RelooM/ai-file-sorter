@@ -1391,5 +1391,7 @@ foreach ($libName in $optionalLibs) {
 # --- Copy headers ---
 New-Item -ItemType Directory -Force -Path $headersDir | Out-Null
 Copy-Item "$llamaDir\include\llama.h" -Destination $headersDir
+# llama.cpp's common.h includes llama-cpp.h.
+Copy-Item "$llamaDir\include\llama-cpp.h" -Destination $headersDir
 Copy-Item "$llamaDir\ggml\src\*.h" -Destination $headersDir -ErrorAction SilentlyContinue
 Copy-Item "$llamaDir\ggml\include\*.h" -Destination $headersDir -ErrorAction SilentlyContinue
