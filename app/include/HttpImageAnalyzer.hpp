@@ -4,6 +4,8 @@
 #include "ImageAnalyzer.hpp"
 #include "Types.hpp"
 
+class QImage;
+
 /** @brief Analyze images using a user-selected OpenAI-compatible vision server. */
 class HttpImageAnalyzer final : public ImageAnalyzer {
 public:
@@ -20,6 +22,14 @@ public:
      * @return Description and a safe filename preserving the original extension.
      */
     ImageAnalysisResult analyze(const std::filesystem::path& image_path) override;
+
+    /**
+     * @brief Upload one rendered document page and return its readable text.
+     * @param page Page pixels, sent at their own size.
+     * @return Transcribed text, or empty when the page has no readable text.
+     * @throws ChatCompletionCancelled When the settings' cancellation probe fires.
+     */
+    std::string transcribe_page(const QImage& page);
 
 private:
     CustomApiEndpoint endpoint_;

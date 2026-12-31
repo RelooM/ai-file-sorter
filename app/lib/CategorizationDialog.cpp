@@ -918,6 +918,13 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
         }
         return true;
     };
+    // An unchanged entry needs no new row, but saving the review still confirms its category.
+    auto confirm_category = [this](const CategorizedFile& cached) {
+        const auto policy = db_manager->get_categorization_policy(cached.file_path, cached.file_name, cached.type);
+        if (policy == kUnreadScanPolicy || policy == kContentRefreshPolicy) {
+            db_manager->set_categorization_policy(cached.file_path, cached.file_name, cached.type, {});
+        }
+    };
     auto read_role_text = [](QStandardItem* item, int role) {
         return item && item->data(role).isValid()
             ? item->data(role).toString().toStdString()
@@ -1133,6 +1140,7 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
             persist_folder_tree_route(file_name, file_type_label, file_path, resolved, target_folder_item);
             if (cached_entry &&
                 entry_is_unchanged(*cached_entry, resolved, suggested_name, rename_only, used_consistency)) {
+                confirm_category(*cached_entry);
                 continue;
             }
             db_manager->insert_or_update_file_with_categorization(
@@ -1171,6 +1179,7 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
 
         if (cached_entry &&
             entry_is_unchanged(*cached_entry, resolved, suggested_name, rename_only, used_consistency)) {
+            confirm_category(*cached_entry);
             continue;
         }
         db_manager->insert_or_update_file_with_categorization(

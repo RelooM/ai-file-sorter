@@ -1,6 +1,7 @@
 #include "TextEncoding.hpp"
 #include "CurlTls.hpp"
 #include "GeminiClient.hpp"
+#include "LLMErrors.hpp"
 
 #include "LocalLLMPromptBuilder.hpp"
 
@@ -196,11 +197,11 @@ std::string parse_text_response(const std::string& payload,
 
     const auto& candidates = root["candidates"];
     if (!candidates.isArray() || candidates.empty()) {
-        throw std::runtime_error("Response Error: Gemini response contained no candidates.");
+        throw RejectedRequestError("Response Error: Gemini response contained no candidates.");
     }
     const auto& parts = candidates[0]["content"]["parts"];
     if (!parts.isArray() || parts.empty()) {
-        throw std::runtime_error("Response Error: Gemini response missing content parts.");
+        throw RejectedRequestError("Response Error: Gemini response missing content parts.");
     }
 
     return parts[0]["text"].asString();

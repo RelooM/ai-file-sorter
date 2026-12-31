@@ -1,6 +1,7 @@
 #include "CurlTls.hpp"
 #include "ChatCompletionTransport.hpp"
 
+#include "LLMErrors.hpp"
 #include "Logger.hpp"
 #include "RemoteApiError.hpp"
 #include "Utils.hpp"
@@ -131,7 +132,7 @@ std::string assistant_text(const std::string& body)
         }
     }
     if (text.trimmed().isEmpty()) {
-        throw std::runtime_error("Response Error: The API returned no assistant text. Check the selected model and output token limits.");
+        throw RejectedRequestError("Response Error: The API returned no assistant text. Check the selected model and output token limits.");
     }
     return text.toStdString();
 }
