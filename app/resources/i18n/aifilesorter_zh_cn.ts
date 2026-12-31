@@ -3833,6 +3833,38 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>设置建议的文档文件名中描述性词语的最大数量（3 至 6）。附加的日期和其他细节可能使完整名称更长。</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>文件夹名称最大词数</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>文件夹</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>子文件夹</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>不限制</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 个词</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>文件夹名称词数限制</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>子文件夹名称词数限制</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>设置新文件夹名称的最大词数。现有文件夹、内置主类别、类别列表中的名称和已保存的名称保持不变。数字、含数字的词和添加的日期不计入。</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

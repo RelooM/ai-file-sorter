@@ -2160,6 +2160,29 @@ DatabaseManager::remove_empty_categorizations(const std::string& dir_path) {
     return write.commit() ? removed : std::vector<CategorizedFile>{};
 }
 
+std::vector<std::pair<std::string, std::string>>
+DatabaseManager::get_saved_category_names(CategoryLanguage language) const {
+    std::vector<std::pair<std::string, std::string>> names;
+    if (!db) return names;
+    static constexpr char kSelectNamesSql[] =
+        "SELECT DISTINCT category, subcategory, taxonomy_id FROM file_categorization WHERE category != '';";
+    const StatementPtr stmt = prepare_statement(db, kSelectNamesSql);
+    if (!stmt) {
+        db_log(spdlog::level::err, "Failed to prepare saved category scan: {}", sqlite3_errmsg(db));
+        return names;
+    }
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        const char* category = reinterpret_cast<const char*>(sqlite3_column_text(stmt.get(), 0));
+        const char* subcategory = reinterpret_cast<const char*>(sqlite3_column_text(stmt.get(), 1));
+        if (const auto translated = get_category_translation(sqlite3_column_int(stmt.get(), 2), language)) {
+            names.emplace_back(translated->category, translated->subcategory);
+        } else {
+            names.emplace_back(category ? category : "", subcategory ? subcategory : "");
+        }
+    }
+    return names;
+}
+
 void DatabaseManager::increment_taxonomy_frequency(int taxonomy_id) {
     if (!db || taxonomy_id <= 0) return;
 

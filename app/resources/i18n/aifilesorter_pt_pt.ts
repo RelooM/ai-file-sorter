@@ -3835,6 +3835,38 @@ Por favor atualize para continuar. Se escolher sair, a aplicação será encerra
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Defina o número máximo de palavras descritivas nos nomes de ficheiro sugeridos para documentos (3 a 6). Datas adicionadas e outros detalhes podem tornar o nome completo mais longo.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Máximo de palavras no nome da pasta</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Pastas</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Subpastas</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Sem limite</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 palavra</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Limite de palavras no nome das pastas</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Limite de palavras no nome das subpastas</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Defina o número máximo de palavras nos nomes de novas pastas. As pastas existentes, as categorias principais integradas, os nomes das suas listas de categorias e os nomes guardados não são alterados. Os números, as palavras com algarismos e as datas adicionadas não contam.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

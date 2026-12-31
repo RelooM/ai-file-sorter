@@ -3835,6 +3835,38 @@ Aggiorna per continuare. Se scegli di uscire, l'applicazione verrà chiusa.</tra
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Imposta il numero massimo di parole descrittive nei nomi file suggeriti per i documenti (3 a 6). Date aggiunte e altri dettagli possono rendere il nome completo più lungo.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Numero massimo di parole nel nome della cartella</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Cartelle</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Sottocartelle</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Nessun limite</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 parola</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Limite di parole per i nomi delle cartelle</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Limite di parole per i nomi delle sottocartelle</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Imposta il numero massimo di parole nei nomi delle nuove cartelle. Le cartelle esistenti, le categorie principali integrate, i nomi degli elenchi di categorie e i nomi salvati restano invariati. I numeri, le parole con cifre e le date aggiunte non contano.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

@@ -3833,6 +3833,38 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Установите максимальное количество описательных слов в предлагаемых именах файлов документов (3–6). Добавленные даты и другие детали могут увеличить общую длину имени.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Максимальное количество слов в имени папки</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Папки</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Подпапки</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Без ограничений</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 слово</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Ограничение количества слов в имени папки</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Ограничение количества слов в имени подпапки</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Задайте максимальное количество слов в именах новых папок. Существующие папки, встроенные основные категории, имена из ваших списков категорий и сохранённые имена не изменяются. Числа, слова с цифрами и добавленные даты не учитываются.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

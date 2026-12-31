@@ -3833,6 +3833,38 @@ Vinsamlegast uppfærðu til að halda áfram. Ef þú velur að hætta mun forri
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Stilltu hámarksfjölda lýsandi orða í tillögum að skráarnafnum skjala (3–6). Bættar dagsetningar og aðrar upplýsingar geta gert nafnið lengra.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Hámarksfjöldi orða í möppuheiti</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Möppur</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Undirmöppur</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Engin takmörk</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 orð</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Orðamörk fyrir möppuheiti</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Orðamörk fyrir heiti undirmappa</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Stilltu hámarksfjölda orða í nýjum möppuheitum. Fyrirliggjandi möppur, innbyggðir aðalflokkar, heiti úr flokkalistunum þínum og vistuð heiti haldast óbreytt. Tölur, orð með tölustöfum og viðbættar dagsetningar teljast ekki með.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

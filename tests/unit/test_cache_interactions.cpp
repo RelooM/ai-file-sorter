@@ -2374,3 +2374,67 @@ TEST_CASE("Storage plugin installation and process execution preserve Unicode na
     CHECK(std::filesystem::is_regular_file(destination));
     CHECK_FALSE(std::filesystem::exists(source));
 }
+
+TEST_CASE("Changing folder word limits keeps saved categories", "[storage-cache][folder-words]")
+{
+    TempDir config;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    DatabaseManager db(settings.get_config_dir());
+    TempDir data;
+    const std::string dir_path = data.path().string();
+    const auto resolved = db.resolve_category("Home Office Setup", "Desk Cable Accessories");
+    REQUIRE(db.insert_or_update_file_with_categorization("cable.bin", "F", dir_path, resolved, false));
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+
+    CategorizationService service(settings, db, nullptr);
+    auto calls = std::make_shared<int>(0);
+    auto factory = [calls]() { return std::make_unique<CountingLLM>(calls, "Documents : Reports"); };
+    std::atomic<bool> stop{false};
+    const std::vector<FileEntry> files = {
+        FileEntry{(data.path() / "cable.bin").string(), "cable.bin", FileType::File}};
+    const auto result = service.categorize_entries(files, true, stop, {}, {}, {}, {}, factory);
+    REQUIRE(result.size() == 1);
+    CHECK(result.front().category == "Home Office Setup");
+    CHECK(result.front().subcategory == "Desk Cable Accessories");
+    CHECK(*calls == 0);
+}
+
+TEST_CASE("Re-analysis keeps a saved long name that the model repeats", "[storage-cache][folder-words]")
+{
+    TempDir config;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_sorting_mode(SortingMode::GeneratedCategories);
+    settings.set_folder_words(1);
+    settings.set_subfolder_words(1);
+    DatabaseManager db(settings.get_config_dir());
+    TempDir data;
+    const std::string dir_path = data.path().string();
+    const auto resolved = db.resolve_category("Home Office Setup", "Desk Cable Accessories");
+    REQUIRE(db.insert_or_update_file_with_categorization("cable.bin", "F", dir_path, resolved, false));
+    REQUIRE(db.set_categorization_policy(dir_path, "cable.bin", FileType::File, kContentRefreshPolicy));
+
+    CategorizationService service(settings, db, nullptr);
+    auto calls = std::make_shared<int>(0);
+    std::string reply = "home office setup : Desk Cable Accessories";
+    std::string expected_category = "Home Office Setup";
+    std::string expected_subcategory = "Desk Cable Accessories";
+    SECTION("both names repeated") {}
+    SECTION("only the changed name is shortened") {
+        reply = "Home Office Setup : Monitor Arm Mounts";
+        expected_subcategory = "Monitor";
+    }
+    auto factory = [calls, reply]() { return std::make_unique<CountingLLM>(calls, reply); };
+    std::atomic<bool> stop{false};
+    const std::vector<FileEntry> files = {
+        FileEntry{(data.path() / "cable.bin").string(), "cable.bin", FileType::File}};
+    const auto result = service.categorize_entries(files, true, stop, {}, {}, {}, {}, factory);
+    REQUIRE(result.size() == 1);
+    CHECK(*calls == 1);
+    CHECK(QString::fromStdString(result.front().category)
+              .compare(QString::fromStdString(expected_category), Qt::CaseInsensitive) == 0);
+    CHECK(result.front().subcategory == expected_subcategory);
+}

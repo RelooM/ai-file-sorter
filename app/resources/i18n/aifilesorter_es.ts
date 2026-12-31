@@ -3835,6 +3835,38 @@ Actualiza para continuar. Si eliges salir, la aplicación se cerrará.</translat
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Establezca el número máximo de palabras descriptivas en los nombres de archivo sugeridos para documentos (3 a 6). Las fechas añadidas y otros detalles pueden hacer que el nombre completo sea más largo.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Máximo de palabras en el nombre de carpeta</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Carpetas</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Subcarpetas</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Sin límite</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 palabra</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Límite de palabras para nombres de carpetas</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Límite de palabras para nombres de subcarpetas</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Establece el número máximo de palabras en los nombres de carpetas nuevas. Las carpetas existentes, las categorías principales integradas, los nombres de tus listas de categorías y los nombres guardados no cambian. Los números, las palabras con cifras y las fechas añadidas no cuentan.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

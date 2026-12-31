@@ -3835,6 +3835,38 @@ Devam etmek için lütfen güncelleyin. Çıkmayı seçerseniz uygulama kapanaca
             <source>Set the maximum number of descriptive words in suggested document filenames (3 to 6). Added dates and other details may make the full name longer.</source>
             <translation>Önerilen belge dosya adlarındaki açıklayıcı kelime sayısının maksimumunu ayarlayın (3 ila 6). Eklenen tarihler ve diğer ayrıntılar tam adı daha uzun yapabilir.</translation>
         </message>
+        <message>
+            <source>Maximum folder name words</source>
+            <translation>Klasör adındaki en fazla sözcük sayısı</translation>
+        </message>
+        <message>
+            <source>Folders</source>
+            <translation>Klasörler</translation>
+        </message>
+        <message>
+            <source>Subfolders</source>
+            <translation>Alt klasörler</translation>
+        </message>
+        <message>
+            <source>No limit</source>
+            <translation>Sınır yok</translation>
+        </message>
+        <message>
+            <source>1 word</source>
+            <translation>1 sözcük</translation>
+        </message>
+        <message>
+            <source>Folder name word limit</source>
+            <translation>Klasör adı sözcük sınırı</translation>
+        </message>
+        <message>
+            <source>Subfolder name word limit</source>
+            <translation>Alt klasör adı sözcük sınırı</translation>
+        </message>
+        <message>
+            <source>Set the maximum number of words in new folder names. Existing folders, built-in main categories, names from your category lists and saved names stay unchanged. Numbers, words with digits and added dates do not count.</source>
+            <translation>Yeni klasör adlarındaki en fazla sözcük sayısını belirleyin. Mevcut klasörler, yerleşik ana kategoriler, kategori listelerinizdeki adlar ve kaydedilmiş adlar değişmez. Sayılar, rakam içeren sözcükler ve eklenen tarihler sayılmaz.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

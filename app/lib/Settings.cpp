@@ -552,6 +552,8 @@ void Settings::load_basic_settings(const std::function<bool(const char*, bool)>&
     analyze_images_by_content = load_bool("AnalyzeImagesByContent", false);
     offer_rename_images = load_bool("OfferRenameImages", false);
     set_image_filename_words(load_int("ImageFilenameWords", kDefaultFilenameWords, kMinimumFilenameWords));
+    set_folder_words(load_int("FolderWords", kNoFolderWordLimit, kNoFolderWordLimit));
+    set_subfolder_words(load_int("SubfolderWords", kNoFolderWordLimit, kNoFolderWordLimit));
     add_image_date_place_to_filename = load_bool("AddImageDatePlaceToFilename", false);
     add_audio_video_metadata_to_filename = load_bool("AddAudioVideoMetadataToFilename", true);
     add_image_date_to_category = load_bool("AddImageDateToCategory", false);
@@ -732,6 +734,8 @@ void Settings::save_core_settings()
     set_bool_setting(config, settings_section, "AnalyzeImagesByContent", analyze_images_by_content);
     set_bool_setting(config, settings_section, "OfferRenameImages", offer_rename_images);
     config.setValue(settings_section, "ImageFilenameWords", std::to_string(image_filename_words));
+    config.setValue(settings_section, "FolderWords", std::to_string(folder_words));
+    config.setValue(settings_section, "SubfolderWords", std::to_string(subfolder_words));
     set_bool_setting(config, settings_section, "AddImageDatePlaceToFilename", add_image_date_place_to_filename);
     set_bool_setting(config, settings_section, "AddAudioVideoMetadataToFilename", add_audio_video_metadata_to_filename);
     set_bool_setting(config, settings_section, "AddImageDateToCategory", add_image_date_to_category);
@@ -923,6 +927,26 @@ int Settings::get_image_filename_words() const
 void Settings::set_image_filename_words(int words)
 {
     image_filename_words = clamp_filename_words(words);
+}
+
+int Settings::get_folder_words() const
+{
+    return folder_words;
+}
+
+void Settings::set_folder_words(int words)
+{
+    folder_words = clamp_folder_words(words);
+}
+
+int Settings::get_subfolder_words() const
+{
+    return subfolder_words;
+}
+
+void Settings::set_subfolder_words(int words)
+{
+    subfolder_words = clamp_folder_words(words);
 }
 
 int Settings::get_document_filename_words() const
