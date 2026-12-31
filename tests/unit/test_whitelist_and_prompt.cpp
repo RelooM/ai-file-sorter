@@ -885,6 +885,38 @@ TEST_CASE("CategorizationService resolves remote request pacing from settings an
     CHECK(CategorizationServiceTestAccess::resolve_remote_requests_per_minute(service) == 0);
 }
 
+TEST_CASE("CategorizationService waits as long as the active custom API connection allows") {
+    TempDir base_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", base_dir.path().string());
+    EnvVarGuard local_guard("AI_FILE_SORTER_LOCAL_LLM_TIMEOUT", std::nullopt);
+    EnvVarGuard remote_guard("AI_FILE_SORTER_REMOTE_LLM_TIMEOUT", std::nullopt);
+    EnvVarGuard custom_guard("AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT", std::nullopt);
+    Settings settings;
+    CustomApiEndpoint endpoint;
+    endpoint.name = "Thinking server";
+    endpoint.base_url = "http://127.0.0.1:1234/v1";
+    endpoint.model = "thinking-model";
+    endpoint.id = settings.upsert_custom_api_endpoint(endpoint);
+    settings.set_active_custom_api_id(endpoint.id);
+    settings.set_llm_choice(LLMChoice::Remote_Custom);
+    DatabaseManager db(settings.get_config_dir());
+    CategorizationService service(settings, db, nullptr);
+
+    CHECK(CategorizationServiceTestAccess::resolve_llm_timeout(service, false) == 60);
+
+    EnvVarGuard env_override("AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT", std::string("90"));
+    CHECK(CategorizationServiceTestAccess::resolve_llm_timeout(service, false) == 90);
+
+    endpoint.request_timeout_seconds = 300;
+    settings.upsert_custom_api_endpoint(endpoint);
+    CHECK(CategorizationServiceTestAccess::resolve_llm_timeout(service, false) == 300);
+
+    settings.set_llm_choice(LLMChoice::Local_7b);
+    CHECK(CategorizationServiceTestAccess::resolve_llm_timeout(service, true) == 60);
+    settings.set_llm_choice(LLMChoice::Remote_OpenAI);
+    CHECK(CategorizationServiceTestAccess::resolve_llm_timeout(service, false) == 10);
+}
+
 TEST_CASE("LocalLLM sanitizer keeps labeled multi-line replies intact") {
     const std::string output =
         "Category: Images\n"

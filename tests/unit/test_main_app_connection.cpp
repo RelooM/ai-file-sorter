@@ -1,6 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "ChatCompletionTestServer.hpp"
 #include "ErrorMessages.hpp"
+#include "ILLMClient.hpp"
 #include "MainApp.hpp"
 #include "MainAppTestAccess.hpp"
 #include "Settings.hpp"
@@ -134,4 +136,24 @@ TEST_CASE("Local model analysis does not require internet", "[analysis-connectio
 
     CHECK_FALSE(error.has_value());
     CHECK(network_checks == 0);
+}
+
+TEST_CASE("Main app client sends the saved connection's thinking budget", "[thinking-budget]")
+{
+    QtAppContext qt_context;
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    ChatCompletionTestServer server;
+
+    Settings settings;
+    CustomApiEndpoint endpoint{"budget-test", "Local thinking server", "", server.url(), "", "thinking-model"};
+    endpoint.thinking_budget_tokens = 2048;
+    settings.set_active_custom_api_id(settings.upsert_custom_api_endpoint(endpoint));
+    auto window = make_window(settings, LLMChoice::Remote_Custom);
+
+    auto client = MainAppTestAccess::make_llm_client(*window);
+    server.run([&] { return client->complete_prompt("task", 128); });
+
+    REQUIRE(server.requests.size() == 1);
+    CHECK(server.requests.front().json.value(QStringLiteral("reasoning_budget_tokens")).toInt() == 2048);
 }

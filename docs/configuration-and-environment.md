@@ -49,6 +49,27 @@ normal setup and usage.
 These knobs are most useful when diagnosing slow providers, rate-limited
 providers, or local runtime issues.
 
+For custom OpenAI-compatible API connections, the timeout is taken from the
+first of these that is set:
+
+1. the connection's **Request timeout** (`RequestTimeoutSeconds`, 1-3600)
+2. `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT`
+3. 60 seconds
+
+Folder-name translation is the exception: it waits 45 seconds unless the
+connection sets a **Request timeout** (`AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` does
+not lengthen it).
+
+Each connection is stored in its own `[CustomApi_<id>]` section of
+`config.ini`, with these keys (`0` turns either number off):
+
+- `ThinkingLevel` - sent as `reasoning_effort`: `none`, `low`, `medium` or
+  `high`. Empty (the default) or any other value sends nothing. With `none`,
+  the thinking budget is not sent and `max_tokens` limits are not raised.
+- `RequestTimeoutSeconds` - the per-reply limit described above.
+- `ThinkingBudgetTokens` (0-131072) - sent as `reasoning_budget_tokens`; any
+  `max_tokens` limit is raised to leave separate room for the answer.
+
 ## Headless setting overlays
 
 Headless callers can pass `--settings-overrides-file <json-file>` to inject a

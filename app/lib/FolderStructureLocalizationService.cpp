@@ -92,7 +92,7 @@ FolderStructureTemplates::Descriptor FolderStructureLocalizationService::localiz
             .toStdString();
         const auto response = LLMRequestRunner::run(llm, [&llm, prompt] {
             return llm.complete_prompt(prompt, kTranslationOutputTokens);
-        }, std::chrono::seconds(45));
+        }, llm.configured_request_timeout().value_or(std::chrono::seconds(45)));
         check_stopped(stop);
         const auto output = parse_response(response);
         if (output.size() != input.size()) {
