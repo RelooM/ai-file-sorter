@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Suggested filenames for documents, and for pictures analyzed by an API vision connection, are now written directly in your category language instead of in English and then translated. Local picture models and audio/video tags are still translated.
+- Fixed saved filename suggestions being translated again on every non-English run, which could change names you had already reviewed or typed yourself. Names saved by earlier versions are translated once more.
 - Choose how many existing folders are compared in one model request with **Folders per request** in **Sorting rules...** (16 to 20000, 128 by default, as before). Higher values mean fewer requests per file but need a model with enough context and may make the choice less accurate.
 - Fixed files staying unsorted when a llama.cpp server reported that a request did not fit its context: the folder list is now split and compared again, and an oversized request for a new folder is retried with fewer folders. Long document text that does not fit is now summarized in parts.
 - Fixed **Use existing folder structure** overlooking folders in large destinations: only the first 500 folders were read, branch by branch, so a fitting folder could be missed and a new one suggested. Up to 5000 folders are now read, level by level, so the deepest ones are left out first, and the analysis says when that happens. Change the limit with **Maximum folders to read** in **Sorting rules...** (100 to 20000). Large destinations now take more model requests per file.

@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <QBuffer>
 #include <QImage>
 #include <QString>
 #include <catch2/catch_test_macros.hpp>
@@ -1649,6 +1650,338 @@ TEST_CASE("A failed categorization keeps the category it was going to replace", 
     CHECK(fixture.saved()->category == "Legal");
 }
 
+namespace {
+/** @brief Text-model requests of runs that localize suggested names. */
+struct LanguageLog {
+    std::vector<std::string> prompts;
+    std::string filename{"Datenschutz_Richtlinie"};
+    std::string translation{"uebersetzte_richtlinie"};
+
+    std::size_t count(const std::string& start) const
+    {
+        return std::count_if(prompts.begin(), prompts.end(), [&](const std::string& prompt) {
+            return prompt.rfind(start, 0) == 0;
+        });
+    }
+    std::size_t translations() const { return count("Translate the following filename stem"); }
+    std::size_t summaries() const { return count("Summarize the document excerpt"); }
+};
+
+class LanguageLLM : public ILLMClient {
+public:
+    explicit LanguageLLM(std::shared_ptr<LanguageLog> log) : log_(std::move(log)) {}
+    std::string categorize_file(const std::string&, const std::string&, FileType, const std::string&) override
+    {
+        return "Legal : Data Protection";
+    }
+    std::string complete_prompt(const std::string& prompt, int) override
+    {
+        log_->prompts.push_back(prompt);
+        if (prompt.rfind("Summarize the document excerpt", 0) == 0) {
+            return R"({"summary":"Customer data retention agreement.","filename":")" + log_->filename + R"("})";
+        }
+        if (prompt.rfind("Translate the following filename stem", 0) == 0) return log_->translation;
+        return {};
+    }
+    void set_prompt_logging_enabled(bool) override {}
+
+private:
+    std::shared_ptr<LanguageLog> log_;
+};
+
+std::function<void(AnalysisWorkflowContext&)> localize_with(std::shared_ptr<LanguageLog> log)
+{
+    return [log](AnalysisWorkflowContext& context) {
+        context.localize_suggested_names = true;
+        context.make_llm_client = [log] { return std::make_unique<LanguageLLM>(log); };
+    };
+}
+
+std::string name_language(DocumentFixture& fixture, const std::string& file = "note.txt")
+{
+    return fixture.database->get_suggested_name_language(fixture.source.path().string(), file, FileType::File);
+}
+
+void require_completed(const WorkflowResult& run)
+{
+    INFO(run.result.error_message);
+    REQUIRE(run.result.status == AnalysisRunStatus::Completed);
+}
+} // namespace
+
+TEST_CASE("German document names are generated directly and never translated", "[content-routing][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    DocumentFixture fixture(rename_only);
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    const auto log = std::make_shared<LanguageLog>();
+    fixture.configure = localize_with(log);
+
+    for (int run = 0; run < 2; ++run) {
+        CAPTURE(run);
+        const auto result = fixture.run();
+        require_completed(result);
+        REQUIRE(result.review.size() == 1);
+        CHECK(result.review.front().suggested_name == "datenschutz_richtlinie.txt");
+        REQUIRE(fixture.saved());
+        CHECK(fixture.saved()->suggested_name == "datenschutz_richtlinie.txt");
+        CHECK(name_language(fixture) == "German");
+        CHECK(log->translations() == 0);
+        CHECK(log->summaries() == 1);
+    }
+    // Cached evidence carries the language when the saved row is gone.
+    REQUIRE(fixture.database->remove_file_categorization(fixture.source.path().string(), "note.txt", FileType::File));
+    require_completed(fixture.run());
+    CHECK(fixture.saved()->suggested_name == "datenschutz_richtlinie.txt");
+    CHECK(name_language(fixture) == "German");
+    CHECK(log->translations() == 0);
+    CHECK(log->summaries() == 1);
+
+    fixture.settings.set_category_language(CategoryLanguage::French);
+    require_completed(fixture.run());
+    CHECK(log->summaries() == 1);
+}
+
+TEST_CASE("Names from earlier English evidence are translated once", "[content-routing][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    const bool saved_row = GENERATE(false, true);
+    // Rename-only rows without a category are translated for display only, so their rows are left out here.
+    if (rename_only && saved_row) return;
+    CAPTURE(rename_only, saved_row);
+    DocumentFixture fixture(rename_only);
+    const auto log = std::make_shared<LanguageLog>();
+    log->filename = "privacy_policy";
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+    CHECK(name_language(fixture).empty());
+    if (!saved_row) {
+        REQUIRE(fixture.database->remove_file_categorization(fixture.source.path().string(), "note.txt", FileType::File));
+    }
+
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    for (int run = 0; run < 2; ++run) {
+        CAPTURE(run);
+        require_completed(fixture.run());
+        CHECK(fixture.saved()->suggested_name == "uebersetzte_richtlinie.txt");
+        CHECK(name_language(fixture) == "German");
+        CHECK(log->translations() == 1);
+        CHECK(log->summaries() == 1);
+    }
+}
+
+TEST_CASE("A saved name the translation leaves unchanged is not asked about again",
+          "[content-routing][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    DocumentFixture fixture(rename_only);
+    const auto log = std::make_shared<LanguageLog>();
+    log->filename = "datenschutz";
+    log->translation = "datenschutz";
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    for (int run = 0; run < 2; ++run) {
+        require_completed(fixture.run());
+        CHECK(fixture.saved()->suggested_name == "datenschutz.txt");
+        CHECK(name_language(fixture) == "German");
+        CHECK(log->translations() == 1);
+    }
+}
+
+TEST_CASE("A failed name translation is tried again", "[content-routing][filename-language]")
+{
+    DocumentFixture fixture(false);
+    const auto log = std::make_shared<LanguageLog>();
+    log->filename = "privacy_policy";
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    log->translation = "!!!";
+    require_completed(fixture.run());
+    CHECK(log->translations() == 1);
+    CHECK(fixture.saved()->suggested_name == "privacy_policy.txt");
+    CHECK(name_language(fixture).empty());
+
+    log->translation = "datenschutz";
+    for (int run = 0; run < 2; ++run) {
+        require_completed(fixture.run());
+        CHECK(log->translations() == 2);
+        CHECK(fixture.saved()->suggested_name == "datenschutz.txt");
+        CHECK(name_language(fixture) == "German");
+    }
+}
+
+TEST_CASE("A typed name survives reruns and language changes", "[content-routing][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    DocumentFixture fixture(rename_only);
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    const auto log = std::make_shared<LanguageLog>();
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+    fixture.save("mein_eigener_name.txt");
+    REQUIRE(fixture.database->set_suggested_name_language(
+        fixture.source.path().string(), "note.txt", FileType::File, "*"));
+
+    for (const auto language : {CategoryLanguage::German, CategoryLanguage::French, CategoryLanguage::English}) {
+        fixture.settings.set_category_language(language);
+        const auto result = fixture.run();
+        require_completed(result);
+        REQUIRE(result.review.size() == 1);
+        CHECK(result.review.front().suggested_name == "mein_eigener_name.txt");
+        CHECK(fixture.saved()->suggested_name == "mein_eigener_name.txt");
+        CHECK(name_language(fixture) == "*");
+        CHECK(log->translations() == 0);
+    }
+}
+
+TEST_CASE("Switching back to English keeps saved names", "[content-routing][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    DocumentFixture fixture(rename_only);
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    const auto log = std::make_shared<LanguageLog>();
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+
+    fixture.settings.set_category_language(CategoryLanguage::English);
+    const auto result = fixture.run();
+    require_completed(result);
+    REQUIRE(result.review.size() == 1);
+    CHECK(result.review.front().suggested_name == "datenschutz_richtlinie.txt");
+    CHECK(fixture.saved()->suggested_name == "datenschutz_richtlinie.txt");
+    CHECK(log->translations() == 0);
+
+    // Without a saved row only the German evidence is left, which English needs translated.
+    REQUIRE(fixture.database->remove_file_categorization(fixture.source.path().string(), "note.txt", FileType::File));
+    log->translation = "data_protection";
+    require_completed(fixture.run());
+    CHECK(log->translations() == 1);
+    CHECK(log->prompts.back().find("into English") != std::string::npos);
+    CHECK(fixture.saved()->suggested_name == "data_protection.txt");
+}
+
+TEST_CASE("English runs send the same requests as before", "[content-routing][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    DocumentFixture fixture(rename_only);
+    const auto log = std::make_shared<LanguageLog>();
+    log->filename = "privacy_policy";
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+    REQUIRE(log->prompts.size() == 1);
+    CHECK(log->prompts.front().find("Use English descriptive words regardless of the document's language. ") !=
+          std::string::npos);
+    require_completed(fixture.run());
+    CHECK(log->prompts.size() == 1);
+    CHECK(fixture.saved()->suggested_name == "privacy_policy.txt");
+    CHECK(name_language(fixture).empty());
+}
+
+namespace {
+/** @brief Write a decodable JPEG whose EXIF carries a capture date and no coordinates. */
+void write_dated_jpeg(const std::filesystem::path& path)
+{
+    using namespace ImageMetadataTestFixtures;
+    QImage image(16, 16, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QByteArray jpeg;
+    QBuffer buffer(&jpeg);
+    REQUIRE(buffer.open(QIODevice::WriteOnly));
+    REQUIRE(image.save(&buffer, "JPEG"));
+
+    const std::string date = std::string("2020:01:02 03:04:05") + '\0';
+    std::vector<std::uint8_t> tiff{'I', 'I'};
+    append_u16(tiff, 42);
+    append_u32(tiff, 8);
+    append_u16(tiff, 1);
+    constexpr std::uint32_t kDateOffset = 8 + 2 + 12 + 4;
+    entry(tiff, 0x0132, 2, static_cast<std::uint32_t>(date.size()), kDateOffset);
+    append_u32(tiff, 0);
+    tiff.insert(tiff.end(), date.begin(), date.end());
+
+    const auto length = static_cast<std::uint16_t>(2 + 6 + tiff.size());
+    std::vector<std::uint8_t> bytes{0xFF, 0xD8, 0xFF, 0xE1, static_cast<std::uint8_t>(length >> 8),
+                                    static_cast<std::uint8_t>(length & 0xff), 'E', 'x', 'i', 'f', 0, 0};
+    bytes.insert(bytes.end(), tiff.begin(), tiff.end());
+    bytes.insert(bytes.end(), jpeg.begin() + 2, jpeg.end());
+    write_bytes(path, bytes);
+}
+} // namespace
+
+TEST_CASE("API picture names are generated directly in German", "[http-vision][content-routing][filename-language]")
+{
+    const bool dated = GENERATE(false, true);
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(dated, rename_only);
+    QtAppContext qt;
+    TempDir config, source;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    // The fixture has no coordinates; this only makes sure that no test can reach a real geocoder.
+    EnvVarGuard geocoder("AI_FILE_SORTER_NOMINATIM_URL", "http://127.0.0.1:9");
+    Settings settings;
+    settings.set_analyze_images_by_content(true);
+    settings.set_analyze_documents_by_content(false);
+    settings.set_offer_rename_images(true);
+    settings.set_rename_images_only(rename_only);
+    settings.set_add_image_date_place_to_filename(dated);
+    settings.set_use_consistency_hints(false);
+    settings.set_sort_folder(source.path().string());
+    settings.set_category_language(CategoryLanguage::German);
+    ChatCompletionTestServer server;
+    CustomApiEndpoint endpoint{"vision", "Image server", "", server.url(), "", "vision-model", true};
+    endpoint.id = settings.upsert_custom_api_endpoint(endpoint);
+    settings.set_visual_model_id(http_visual_model_id(endpoint.id));
+    write_dated_jpeg(source.path() / "IMG_0001.jpg");
+    server.respond = [](const auto& request) {
+        const auto content = request.json.value("messages").toArray()[0].toObject().value("content");
+        return ChatCompletionTestServer::answer(content.isArray()
+            ? QStringLiteral("A red boat crosses a quiet lake.") : QStringLiteral("Rotes_Boot_See"));
+    };
+    DatabaseManager database(settings.get_config_dir());
+    const auto requests = std::make_shared<std::vector<Request>>();
+    const auto log = std::make_shared<LanguageLog>();
+    const auto run = [&] {
+        return server.run([&] {
+            return run_cached_image_workflow(settings, database, source.path(), requests,
+                                             {{}, {}, localize_with(log)});
+        });
+    };
+    const std::string expected = dated ? "2020-01-02_rotes_boot_see.jpg" : "rotes_boot_see.jpg";
+    const auto check_run = [&] {
+        const auto result = run();
+        require_completed(result);
+        REQUIRE(result.review.size() == 1);
+        CHECK(result.review.front().suggested_name == expected);
+        const auto saved = database.get_categorized_file(source.path().string(), "IMG_0001.jpg", FileType::File);
+        REQUIRE(saved);
+        CHECK(saved->suggested_name == expected);
+        CHECK(database.get_suggested_name_language(source.path().string(), "IMG_0001.jpg", FileType::File) == "German");
+        CHECK(log->translations() == 0);
+    };
+    check_run();
+    check_run();
+    REQUIRE(server.requests.size() == 2);
+    CHECK(server.requests[1].json.value("messages").toArray()[0].toObject().value("content").toString()
+              .startsWith(QStringLiteral("Create a short German filename stem")));
+    // Cached evidence carries the language when the saved row is gone.
+    REQUIRE(database.remove_file_categorization(source.path().string(), "IMG_0001.jpg", FileType::File));
+    check_run();
+    CHECK(server.requests.size() == 2);
+
+    settings.set_category_language(CategoryLanguage::French);
+    require_completed(run());
+    CHECK(server.requests.size() == 2);
+}
+
 #if defined(AI_FILE_SORTER_USE_PDFIUM)
 namespace {
 /** @brief A folder holding one two-page scan, with a document workflow that can use an API vision model. */
@@ -2304,6 +2637,29 @@ TEST_CASE("Saving the review confirms a category guessed from a scan's filename"
     REQUIRE(scan.saved());
     CHECK(scan.saved()->category == "Finance");
 }
+TEST_CASE("A German name for a scan is generated directly", "[content-routing][scanned-pdf][filename-language]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.settings.set_category_language(CategoryLanguage::German);
+    const auto log = std::make_shared<LanguageLog>();
+    scan.configure = localize_with(log);
+    scan.use_api_visual_model();
+    scan.answer_pages(QStringLiteral("Customer data retention agreement."));
+
+    for (int run = 0; run < 2; ++run) {
+        CAPTURE(run);
+        require_completed(scan.run());
+        REQUIRE(scan.saved());
+        CHECK(scan.saved()->suggested_name == "datenschutz_richtlinie.pdf");
+        CHECK(name_language(scan, "scan.pdf") == "German");
+        CHECK(log->translations() == 0);
+        CHECK(log->summaries() == 1);
+        CHECK(scan.server.requests.size() == 2);
+    }
+}
+
 #endif
 
 TEST_CASE("Numbered folder allocation stays within exhausted ranges", "[content-routing]")

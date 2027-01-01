@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include "CategoryLanguage.hpp"
 #include "FilenameWordLimits.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +70,8 @@ struct ImageAnalysisResult {
      * @brief Suggested filename derived from the description.
      */
     std::string suggested_name;
+    /** @brief Language the model wrote the name in; empty means English or unknown. */
+    std::string name_language;
     /**
      * @brief Optional runtime diagnostics for the analysis.
      */
@@ -83,6 +86,8 @@ struct ImageAnalyzerSettings {
     std::string required_backend;
     /** @brief Maximum words in a suggested filename, independent of its description. */
     size_t max_filename_words = kDefaultFilenameWords;
+    /** @brief Language API analyzers write filenames in; local vision models always use English. */
+    CategoryLanguage filename_language = CategoryLanguage::English;
     /** @brief Context length (tokens). */
     int32_t n_ctx = kDefaultImageAnalyzerContextTokens;
     /** @brief Maximum tokens to predict. */

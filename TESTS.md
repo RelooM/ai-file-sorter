@@ -422,6 +422,16 @@ Folders per request (`[folders-per-request]`):
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folders-per-request]"`.
 
+Filename language (`[filename-language]`):
+- `test_sorting_rules.cpp`: English document prompts are unchanged; other languages ask for the filename directly in that language.
+- `test_http_image_analyzer.cpp`: complete English and German filename prompts; a name derived from the description claims no language.
+- `test_unicode_boundaries.cpp` and `test_filename_localization_service.cpp`: names keep the words of every script and respect the word and length limits; a failed translation is told apart from an unchanged name.
+- `test_content_analysis_cache.cpp` and `test_database_manager_rename_only.cpp`: the language of a name is stored, added to existing databases and dropped when the name changes.
+- `test_content_context_routing.cpp`: direct names are not translated, English evidence is translated once, failed translations are retried, typed names are kept, and English runs send the same requests as before.
+- `test_categorization_dialog.cpp`: typed names are marked, numbering by the dialog is not.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[filename-language]"`.
+
 `tests/unit/test_sorting_rules.cpp` covers:
 - `Filename word limits default independently and persist within bounds`: image and
   document limits default to three, persist separately, and clamp invalid values

@@ -22,6 +22,8 @@ public:
     struct Evidence {
         std::string suggested_name;
         std::string description;
+        /** @brief Language the model wrote the name in; empty means English or unknown. */
+        std::string name_language;
     };
 
     /**

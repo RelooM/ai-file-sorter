@@ -36,6 +36,77 @@ public:
     }
     void set_prompt_logging_enabled(bool) override {}
 };
+
+class FixedAnalysisClient final : public ILLMClient {
+public:
+    explicit FixedAnalysisClient(std::string reply) : reply_(std::move(reply)) {}
+    std::string last_prompt;
+    std::string categorize_file(const std::string&, const std::string&, FileType,
+                                const std::string&) override { return {}; }
+    std::string complete_prompt(const std::string& prompt, int) override
+    {
+        last_prompt = prompt;
+        return reply_;
+    }
+    void set_prompt_logging_enabled(bool) override {}
+
+private:
+    std::string reply_;
+};
+}
+
+TEST_CASE("English document prompts are unchanged", "[sorting-rules][filename-language]")
+{
+    TempDir temp;
+    const auto path = temp.path() / "rapport.txt";
+    std::ofstream(path) << "Quarterly budget figures.";
+    FixedAnalysisClient client(R"({"summary":"Budget figures.","filename":"budget_figures"})");
+    const auto result = DocumentTextAnalyzer().analyze(path, client);
+    CHECK(client.last_prompt ==
+          "Summarize the document excerpt below in at most 120 words. "
+          "Then propose a short descriptive filename (max 3 words). "
+          "Use concise descriptive words that identify the document's subject. "
+          "Use English descriptive words regardless of the document's language. "
+          "Preserve proper nouns and identifiers without translating them. "
+          "Use underscores between words, avoid generic words like 'document', 'file', or extensions. "
+          "Return JSON only in the format: {\"summary\":\"...\",\"filename\":\"...\"}.\n\n"
+          "Document filename: rapport.txt\n"
+          "Document excerpt:\nQuarterly budget figures.\n\n"
+          "JSON:");
+    CHECK(result.suggested_name == "budget_figures.txt");
+    CHECK(result.name_language.empty());
+}
+
+TEST_CASE("Document filenames are requested directly in the category language",
+          "[sorting-rules][filename-language]")
+{
+    TempDir temp;
+    const auto path = temp.path() / "rapport.txt";
+    std::ofstream(path) << "Quarterly budget figures.";
+    DocumentTextAnalyzer::Settings settings;
+    settings.max_filename_words = 4;
+    settings.filename_language = CategoryLanguage::German;
+    DocumentTextAnalyzer analyzer(settings);
+
+    SECTION("the model's filename keeps its letters and is marked as German") {
+        FixedAnalysisClient client(
+            "{\"summary\":\"Road inspection.\",\"filename\":\"Pr\xc3\xbc" "fbericht_f\xc3\xbcr_Stra\xc3\x9f" "e_2026.txt\"}");
+        const auto result = analyzer.analyze(path, client);
+        CHECK(client.last_prompt.find(
+                  "Write the descriptive words of the filename in German, regardless of the document's language, "
+                  "and keep that language's own letters and accents. This applies only to the filename. "
+                  "Preserve proper nouns and identifiers without translating them. ") != std::string::npos);
+        CHECK(client.last_prompt.find("English descriptive words") == std::string::npos);
+        CHECK(client.last_prompt.find("max 4 words") != std::string::npos);
+        CHECK(result.suggested_name == "pr\xc3\xbc" "fbericht_f\xc3\xbcr_stra\xc3\x9f" "e_2026.txt");
+        CHECK(result.name_language == "German");
+    }
+    SECTION("an empty filename falls back to the summary without claiming a language") {
+        FixedAnalysisClient client(R"({"summary":"Road inspection results.","filename":""})");
+        const auto result = analyzer.analyze(path, client);
+        CHECK(result.suggested_name == "road_inspection_results.txt");
+        CHECK(result.name_language.empty());
+    }
 }
 
 TEST_CASE("Filename word limits default independently and persist within bounds", "[sorting-rules]")

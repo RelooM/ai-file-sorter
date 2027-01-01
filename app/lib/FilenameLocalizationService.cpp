@@ -2,6 +2,7 @@
 #include "FilenameLocalizationService.hpp"
 
 #include "ILLMClient.hpp"
+#include "ImageFilenamePolicy.hpp"
 #include "Utils.hpp"
 
 #include <QString>
@@ -36,17 +37,8 @@ QString sanitize_utf8_text(const std::string& value)
 std::vector<std::string> split_words(const QString& value)
 {
     std::vector<std::string> words;
-    QString current;
-    for (const QChar ch : value) {
-        if (ch.isLetterOrNumber()) {
-            current.append(ch.toLower());
-        } else if (!current.isEmpty()) {
-            words.emplace_back(current.toUtf8().toStdString());
-            current.clear();
-        }
-    }
-    if (!current.isEmpty()) {
-        words.emplace_back(current.toUtf8().toStdString());
+    for (const QString& word : ImageFilenamePolicy::localized_words(value)) {
+        words.emplace_back(word.toUtf8().toStdString());
     }
     return words;
 }
@@ -108,14 +100,28 @@ std::string FilenameLocalizationService::localize_filename(const std::string& su
     if (suggested_name.empty() || language == CategoryLanguage::English) {
         return suggested_name;
     }
+    return translate_filename(suggested_name, language, llm, options).value_or(suggested_name);
+}
 
+std::optional<std::string> FilenameLocalizationService::translate_filename(const std::string& suggested_name,
+                                                                           CategoryLanguage language,
+                                                                           ILLMClient& llm) const
+{
+    return translate_filename(suggested_name, language, llm, Options{});
+}
+
+std::optional<std::string> FilenameLocalizationService::translate_filename(const std::string& suggested_name,
+                                                                           CategoryLanguage language,
+                                                                           ILLMClient& llm,
+                                                                           Options options) const
+{
     const auto source_path = Utils::utf8_to_path(suggested_name);
     const std::string extension = Utils::path_to_utf8(source_path.extension());
     const std::string stem = source_path.has_stem()
         ? Utils::path_to_utf8(source_path.stem())
         : trim_copy(suggested_name);
     if (stem.empty()) {
-        return suggested_name;
+        return std::nullopt;
     }
 
     const QString stem_text = sanitize_utf8_text(stem);
@@ -129,20 +135,20 @@ std::string FilenameLocalizationService::localize_filename(const std::string& su
         auto stem_response = QString::fromStdString(response).trimmed();
         if (stem_response.startsWith("```")) {
             const auto newline = stem_response.indexOf('\n');
-            if (newline < 0 || !stem_response.endsWith("```")) return suggested_name;
+            if (newline < 0 || !stem_response.endsWith("```")) return std::nullopt;
             stem_response = stem_response.mid(newline + 1, stem_response.size() - newline - 4).trimmed();
         }
         if (stem_response.startsWith('{') || stem_response.startsWith('[')) {
             // Some providers still wrap plain-text tasks. Never turn JSON keys into filename words.
             const auto document = QJsonDocument::fromJson(stem_response.toUtf8());
-            if (!document.isObject()) return suggested_name;
+            if (!document.isObject()) return std::nullopt;
             const auto object = document.object();
-            if (object.size() != 1 || !object.value("filename").isString()) return suggested_name;
+            if (object.size() != 1 || !object.value("filename").isString()) return std::nullopt;
             stem_response = object.value("filename").toString();
         }
         const std::string localized_stem = sanitize_stem(stem_response.toStdString(), max_words, max_length);
         if (localized_stem.empty()) {
-            return suggested_name;
+            return std::nullopt;
         }
         return extension.empty() ? localized_stem : localized_stem + extension;
     } catch (const std::exception& ex) {
@@ -152,7 +158,7 @@ std::string FilenameLocalizationService::localize_filename(const std::string& su
                           categoryLanguageDisplay(language),
                           ex.what());
         }
-        return suggested_name;
+        return std::nullopt;
     }
 }
 
@@ -223,6 +229,9 @@ std::string FilenameLocalizationService::sanitize_stem(const std::string& value,
 
     if (joined.size() > static_cast<qsizetype>(max_length)) {
         joined = joined.left(static_cast<qsizetype>(max_length));
+        if (!joined.isEmpty() && joined.back().isHighSurrogate()) {
+            joined.chop(1);
+        }
     }
     while (!joined.isEmpty() && joined.endsWith('_')) {
         joined.chop(1);

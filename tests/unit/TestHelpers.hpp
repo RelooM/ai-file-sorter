@@ -220,6 +220,9 @@ public:
             static char* argv[] = {arg0, nullptr};
             static QApplication* app = new QApplication(argc, argv);
             Q_UNUSED(app);
+            // A test that asked for image formats before now left Qt's plugin list without
+            // the deployed plugins (JPEG among them); setting the paths again rescans them.
+            QCoreApplication::setLibraryPaths(QCoreApplication::libraryPaths());
         }
         TranslationManager::instance().initialize(qApp);
         TranslationManager::instance().set_language(Language::English);

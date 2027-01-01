@@ -687,6 +687,14 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                    Utils::utf8_to_path(entry.file_name);
             return DocumentTextAnalyzer::is_supported_document(full_path);
         };
+        const CategoryLanguage rename_language = app_.settings.get_category_language();
+        const std::string rename_language_name = categoryLanguageDisplay(rename_language);
+        // Language of each name already known to need no translation into it, by item key and name.
+        std::unordered_map<std::string, std::string> name_languages;
+        const auto note_name_language = [&name_languages](const std::string& item_key, const std::string& name,
+                                                          const std::string& language) {
+            if (!language.empty() && !name.empty()) name_languages.emplace(item_key + '\n' + name, language);
+        };
         auto raw_cached_entries = app_.categorization_service.load_cached_entries(directory_path);
         if (process_images_only || process_documents_only) {
             // Exclude cached types before scheduling content refresh or creating analysis indices.
@@ -702,6 +710,19 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 renamed_files.insert(file_key(entry));
             } else if (!entry.suggested_name.empty() && !suggests_own_name(entry)) {
                 saved_names.emplace(file_key(entry), entry.suggested_name);
+            }
+            if (entry.suggested_name.empty()) {
+                continue;
+            }
+            if (rename_language == CategoryLanguage::English) {
+                // Saved names stay as they are when the run does not ask for another language.
+                note_name_language(file_key(entry), entry.suggested_name, "*");
+            } else {
+                const auto saved = app_.db_manager.get_suggested_name_language(entry.file_path, entry.file_name,
+                                                                               entry.type);
+                if (saved == "*" || saved == rename_language_name) {
+                    note_name_language(file_key(entry), entry.suggested_name, saved);
+                }
             }
         }
         const auto transcription_endpoint = page_transcription_endpoint(app_.settings);
@@ -792,8 +813,17 @@ AnalysisRunResult AnalysisCoordinator::execute()
             const auto saved = saved_names.find(key);
             return saved == saved_names.end() || content_refresh_keys.contains(key) ? suggested_name : saved->second;
         };
+        // Records on the saved row that its name is already written in the category language.
+        const auto mark_name_language = [&](const std::string& item_key, const std::string& directory,
+                                            const std::string& file_name, FileType type, const std::string& name) {
+            if (rename_language == CategoryLanguage::English) return;
+            const auto known = name_languages.find(item_key + '\n' + name);
+            if (known != name_languages.end() && known->second == rename_language_name) {
+                app_.db_manager.set_suggested_name_language(directory, file_name, type, known->second);
+            }
+        };
         // A rerun may replace what is saved for a file, but never leaves it with less.
-        auto store_rerun_result = [this, &is_missing_category_label](
+        auto store_rerun_result = [this, &is_missing_category_label, &mark_name_language, use_full_path_keys](
                                       const std::string& file_name, FileType type, const std::string& directory,
                                       DatabaseManager::ResolvedCategory resolved, bool used_consistency,
                                       std::string suggested_name, bool rename_only, bool rename_applied) {
@@ -809,6 +839,9 @@ AnalysisRunResult AnalysisCoordinator::execute()
             if (saved && suggested_name.empty()) suggested_name = saved->suggested_name;
             database.insert_or_update_file_with_categorization(file_name, type == FileType::Directory ? "D" : "F",
                 directory, resolved, used_consistency, suggested_name, rename_only, rename_applied);
+            const auto key = app_.results_coordinator.cache_key(!use_full_path_keys ? file_name
+                : Utils::path_to_utf8(Utils::utf8_to_path(directory) / Utils::utf8_to_path(file_name)));
+            mark_name_language(key, directory, file_name, type, suggested_name);
             if (refresh_pending) database.set_categorization_policy(directory, file_name, type, kContentRefreshPolicy);
         };
         auto persist_rename_only_progress =
@@ -893,7 +926,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                    keep_saved_name(entry, suggested_name), false, rename_applied);
             };
         auto persist_cached_suggestion =
-            [this, &resolve_entry_for_storage](const CategorizedFile& entry, const std::string& suggested_name) {
+            [this, &resolve_entry_for_storage, &mark_name_language, &file_key](const CategorizedFile& entry,
+                                                                              const std::string& suggested_name) {
                 DatabaseManager::ResolvedCategory resolved = resolve_entry_for_storage(entry);
                 const std::string file_type_label = (entry.type == FileType::Directory) ? "D" : "F";
                 app_.db_manager.insert_or_update_file_with_categorization(entry.file_name,
@@ -904,6 +938,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                                                           suggested_name,
                                                                           entry.rename_only,
                                                                           entry.rename_applied);
+                mark_name_language(file_key(entry), entry.file_path, entry.file_name, entry.type, suggested_name);
             };
         auto persist_analysis_results =
             [&is_missing_category_label, &resolve_entry_for_storage, &store_rerun_result](
@@ -1266,12 +1301,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
         FilenameLocalizationService filename_localization_service(app_.core_logger);
         std::unique_ptr<ILLMClient> filename_localization_llm;
         std::unordered_map<std::string, std::string> localized_suggested_name_cache;
-        const CategoryLanguage rename_language = app_.settings.get_category_language();
 
-        auto ensure_filename_localization_llm = [&]() -> ILLMClient* {
-            if (rename_language == CategoryLanguage::English) {
-                return nullptr;
-            }
+        auto ensure_filename_localization_llm = [&]() -> ILLMClient& {
             if (!filename_localization_llm) {
                 filename_localization_llm = app_.make_llm_client();
                 if (!filename_localization_llm) {
@@ -1279,7 +1310,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 }
                 filename_localization_llm->set_prompt_logging_enabled(app_.should_log_prompts());
             }
-            return filename_localization_llm.get();
+            return *filename_localization_llm;
         };
 
         auto resolve_localized_suggested_name =
@@ -1288,9 +1319,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                 const std::string& suggested_name,
                 bool should_localize) -> std::string {
                 if (!app_.localize_suggested_names ||
-                    !should_localize ||
                     suggested_name.empty() ||
-                    rename_language == CategoryLanguage::English ||
                     to_lower(suggested_name) == to_lower(file_name)) {
                     return suggested_name;
                 }
@@ -1301,16 +1330,22 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     return it->second;
                 }
 
-                ILLMClient* const llm = ensure_filename_localization_llm();
-                if (!llm) {
-                    localized_suggested_name_cache.emplace(cache_key, suggested_name);
+                const auto known = name_languages.find(cache_key);
+                if (known != name_languages.end()) {
+                    // A name noted in another language is translated, also back into English.
+                    if (known->second == "*" || known->second == rename_language_name) {
+                        return suggested_name;
+                    }
+                } else if (rename_language == CategoryLanguage::English || !should_localize) {
                     return suggested_name;
                 }
 
-                const std::string localized =
-                    filename_localization_service.localize_filename(suggested_name,
-                                                                   rename_language,
-                                                                   *llm);
+                const auto translated = filename_localization_service.translate_filename(
+                    suggested_name, rename_language, ensure_filename_localization_llm());
+                const std::string localized = translated.value_or(suggested_name);
+                if (translated) {
+                    name_languages.insert_or_assign(item_key + '\n' + localized, rename_language_name);
+                }
                 localized_suggested_name_cache.emplace(cache_key, localized);
                 localized_suggested_name_cache.emplace(item_key + '\n' + localized, localized);
                 return localized;
@@ -1394,6 +1429,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
             cache_image_date(entry);
             const auto suggested = already_renamed ? std::string()
                 : enrich_image_suggestion(entry, evidence->suggested_name);
+            note_name_language(entry_key(entry), suggested, evidence->name_language);
             image_info.emplace(entry_key(entry), ImageAnalysisInfo{
                 suggested, std::nullopt, evidence->suggested_name,
                 build_image_prompt_path(entry.full_path, evidence->suggested_name, evidence->description),
@@ -1437,6 +1473,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
 
             ImageAnalyzerSettings vision_settings;
             vision_settings.max_filename_words = app_.settings.get_image_filename_words();
+            if (app_.localize_suggested_names) vision_settings.filename_language = rename_language;
             vision_settings.use_gpu = VisualLlmRuntime::should_use_gpu();
             const auto visual_gpu_override = read_env_bool("AI_FILE_SORTER_VISUAL_USE_GPU");
             if (visual_gpu_override.has_value()) {
@@ -1702,7 +1739,8 @@ AnalysisRunResult AnalysisCoordinator::execute()
                             emit_visual_diagnostics(entry, analysis);
                             if (evidence_key) {
                                 app_.db_manager.content_analysis_cache().store(
-                                    *evidence_key, {analysis.suggested_name, analysis.description});
+                                    *evidence_key,
+                                    {analysis.suggested_name, analysis.description, analysis.name_language});
                             }
                             const std::string prompt_name = analysis.suggested_name;
                             const std::string enriched_name = enrich_image_suggestion(entry, prompt_name);
@@ -1712,6 +1750,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
 
                             const std::string suggested_name =
                                 already_renamed ? std::string() : enriched_name;
+                            note_name_language(entry_key(entry), suggested_name, analysis.name_language);
                             const bool refreshed = complete_content_refresh(entry, rename_images_only);
                             if (!rename_images_only) {
                                 persist_llm_suggestion_progress(entry, suggested_name);
@@ -1925,6 +1964,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
 
             DocumentTextAnalyzer::Settings doc_settings;
             doc_settings.max_filename_words = app_.settings.get_document_filename_words();
+            if (app_.localize_suggested_names) doc_settings.filename_language = rename_language;
             doc_settings.max_tokens = kDefaultDocumentOutputTokens;
             doc_settings.should_stop = [&] { return app_.stop_analysis.load() || update_stop(); };
             std::optional<HttpImageAnalyzer> page_reader;
@@ -1992,6 +2032,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                                          .arg(QString::fromStdString(entry.file_name))));
                         const std::string suggested_name =
                             already_renamed ? std::string() : cached_analysis->suggested_name;
+                        note_name_language(entry_key(entry), suggested_name, cached_analysis->name_language);
                         const std::string prompt_name =
                             resolve_document_prompt_name(entry.file_name, cached_analysis->suggested_name);
                         document_info.emplace(entry_key(entry),
@@ -2025,11 +2066,12 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     const auto analysis = doc_analyzer.analyze(Utils::utf8_to_path(entry.full_path), *llm);
                     if (evidence_key) {
                         app_.db_manager.content_analysis_cache().store(
-                            *evidence_key, {analysis.suggested_name, analysis.summary});
+                            *evidence_key, {analysis.suggested_name, analysis.summary, analysis.name_language});
                     }
                     const bool refreshed = complete_content_refresh(entry, rename_documents_only);
                     const std::string suggested_name =
                         already_renamed ? std::string() : analysis.suggested_name;
+                    note_name_language(entry_key(entry), suggested_name, analysis.name_language);
                     const std::string prompt_name =
                         resolve_document_prompt_name(entry.file_name, analysis.suggested_name);
                     const std::string prompt_path =
@@ -2533,6 +2575,7 @@ AnalysisRunResult AnalysisCoordinator::execute()
                                                          entry.suggested_name,
                                                          true);
                     if (localized == entry.suggested_name) {
+                        mark_name_language(key, entry.file_path, entry.file_name, entry.type, localized);
                         continue;
                     }
 

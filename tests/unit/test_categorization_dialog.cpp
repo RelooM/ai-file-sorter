@@ -1011,6 +1011,61 @@ TEST_CASE("CategorizationDialog rename-only updates cached filename") {
     CHECK(cached.front().suggested_name == renamed);
 }
 
+TEST_CASE("CategorizationDialog marks typed names and keeps the language of the others", "[filename-language]") {
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    QtAppContext qt_context;
+
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    DatabaseManager db(config_dir.path().string());
+    TempDir temp_dir;
+    const std::string directory = temp_dir.path().string();
+
+    const auto entry = [&](const std::string& file_name, const std::string& category) {
+        CategorizedFile file;
+        file.file_path = directory;
+        file.file_name = file_name;
+        file.type = FileType::File;
+        file.category = category;
+        file.subcategory = "Screens";
+        file.suggested_name = "bildschirm.png";
+        REQUIRE(db.insert_or_update_file_with_categorization(
+            file_name, "F", directory, db.resolve_category(category, "Screens"), false, file.suggested_name));
+        REQUIRE(db.set_suggested_name_language(directory, file_name, FileType::File, "German"));
+        return file;
+    };
+    const auto first = entry("a.png", "Images");
+    const auto second = entry("b.png", "Media");
+
+    TempDir undo_dir_for_dialog;
+    CategorizationDialog dialog(&db, true, undo_dir_for_dialog.path().string());
+    dialog.test_set_entries({first, second});
+    auto* table = dialog.findChild<QTableView*>();
+    REQUIRE(table != nullptr);
+    auto* model = qobject_cast<QStandardItemModel*>(table->model());
+    REQUIRE(model != nullptr);
+    // Numbering the duplicates is not an edit by the user.
+    QCheckBox* rename_checkbox = nullptr;
+    for (auto* checkbox : dialog.findChildren<QCheckBox*>()) {
+        if (checkbox->text() == QStringLiteral("Rename pictures without moving")) rename_checkbox = checkbox;
+    }
+    REQUIRE(rename_checkbox != nullptr);
+    rename_checkbox->setChecked(true);
+    REQUIRE(model->item(0, 3)->text() == QStringLiteral("bildschirm_1.png"));
+    model->item(1, 3)->setText(QStringLiteral("mein_name.png"));
+    dialog.close();
+
+    const auto saved = [&](const std::string& file_name) {
+        const auto row = db.get_categorized_file(directory, file_name, FileType::File);
+        REQUIRE(row);
+        return row->suggested_name;
+    };
+    CHECK(saved("a.png") == "bildschirm_1.png");
+    CHECK(db.get_suggested_name_language(directory, "a.png", FileType::File) == "German");
+    CHECK(saved("b.png") == "mein_name.png");
+    CHECK(db.get_suggested_name_language(directory, "b.png", FileType::File) == "*");
+}
+
 TEST_CASE("CategorizationDialog allows editing when rename-only checkbox is off") {
     EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
     QtAppContext qt_context;

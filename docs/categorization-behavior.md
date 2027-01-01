@@ -59,7 +59,8 @@ off by default. An existing saved sorting-mode choice is preserved, including
 - Freely generated category labels are chosen canonically in English first;
   explicit whitelist labels retain the user's language and spelling.
 - The UI then shows category labels in the selected category language.
-- Suggested filenames for supported rename flows are localized the same way.
+- Suggested filenames for supported rename flows are in the category language
+  too; see [Filename language](#filename-language).
 - Translation preserves proper names, acronyms and identifiers and does not
   change the category's meaning or level of detail.
 - With **Use existing folder structure** and new folders allowed, a non-English
@@ -82,6 +83,22 @@ limit and filename extension preserved. Names are not restricted to nouns only.
 Completion requests follow the response format of their task; filename
 translation requests plain text, while document analysis requests JSON. A legacy
 JSON filename wrapper is unwrapped without adding its keys to the filename.
+
+### Filename language
+
+- Document analysis and API vision connections ask the model for the filename
+  directly in a non-English category language. Only the model's filename field
+  counts as written in that language; the language of a reply is not detected.
+- Local picture models, audio/video tags, media in rename-only runs and fallback
+  names are named in English first and then translated.
+- The language of a saved name is recorded with it. Names in the current language
+  and names typed during review are not translated. A name recorded in another
+  language, or saved without a record, is translated into a non-English category
+  language. A failed translation is tried again on a later run.
+- Switching to English keeps saved names; only a name known to be in another
+  language is translated back.
+- Category names stay English-canonical and descriptions are unchanged. With
+  English as the category language, naming requests are unchanged.
 
 ## Document evidence and context budgets
 

@@ -5,6 +5,7 @@
 #include "Utils.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -73,6 +74,45 @@ TEST_CASE("ContentAnalysisCache migrates legacy evidence while adding unavailabl
     REQUIRE(cache.store_unavailable(key, "Image cannot be decoded"));
     CHECK(cache.find_unavailable(key) == "Image cannot be decoded");
     CHECK_FALSE(cache.find(key));
+}
+
+TEST_CASE("ContentAnalysisCache remembers the language a name was written in", "[content-cache][filename-language]")
+{
+    TempDir config, source;
+    const auto path = source.path() / "note.txt";
+    write_source(path, "Datenschutz");
+    const auto key = *ContentAnalysisCache::make_key(path, "document:v1");
+    const bool legacy_table = GENERATE(false, true);
+    if (legacy_table) {
+        sqlite3* connection = nullptr;
+        REQUIRE(sqlite3_open((config.path() / "categorization_results.db").string().c_str(), &connection) == SQLITE_OK);
+        std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(connection, sqlite3_close);
+        REQUIRE(sqlite3_exec(db.get(), R"(
+            CREATE TABLE content_analysis_cache (
+                source_path TEXT NOT NULL, dir_path TEXT NOT NULL, analyzer TEXT NOT NULL,
+                sha256 TEXT NOT NULL, suggested_name TEXT NOT NULL, description TEXT NOT NULL,
+                failure_reason TEXT NOT NULL DEFAULT '', PRIMARY KEY(source_path, analyzer));
+            INSERT INTO content_analysis_cache VALUES
+                ('/tmp/legacy', '/tmp', 'document:v1', 'hash', 'legacy.txt', 'Existing evidence', '');
+        )", nullptr, nullptr, nullptr) == SQLITE_OK);
+    }
+    {
+        DatabaseManager database(config.path().string());
+        auto cache = database.content_analysis_cache();
+        if (legacy_table) {
+            const auto legacy = cache.find({"/tmp/legacy", "document:v1", "hash"});
+            REQUIRE(legacy);
+            CHECK(legacy->name_language.empty());
+        }
+        REQUIRE(cache.store(key, {"datenschutz.txt", "Data protection.", "German"}));
+    }
+    DatabaseManager database(config.path().string());
+    auto cache = database.content_analysis_cache();
+    REQUIRE(cache.find(key));
+    CHECK(cache.find(key)->name_language == "German");
+    // Newer evidence replaces the language together with the name.
+    REQUIRE(cache.store(key, {"data_protection.txt", "Data protection."}));
+    CHECK(cache.find(key)->name_language.empty());
 }
 
 TEST_CASE("ContentAnalysisCache clears unavailable outcomes with categorization caches", "[content-cache][content-fallback]")

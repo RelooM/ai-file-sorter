@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CategoryLanguage.hpp"
 #include "FilenameWordLimits.hpp"
 #include <cstddef>
 #include <filesystem>
@@ -34,6 +35,8 @@ struct DocumentAnalysisResult {
      * @brief Suggested filename based on the analyzed content (including extension).
      */
     std::string suggested_name;
+    /** @brief Language the model wrote the name in; empty means English or unknown. */
+    std::string name_language;
     /** @brief Completion attempts, including intermediate summaries and budget rejections. */
     std::size_t summary_requests{0};
     /** @brief Number of source chunks summarized (one for an unsplit document). */
@@ -63,6 +66,10 @@ public:
          * @brief Maximum length of the suggested filename stem.
          */
         size_t max_filename_length = kDefaultDocumentAnalyzerMaxFilenameLength;
+        /**
+         * @brief Language the model is asked to write the filename in.
+         */
+        CategoryLanguage filename_language = CategoryLanguage::English;
         /**
          * @brief Maximum number of tokens to generate for the response.
          */
