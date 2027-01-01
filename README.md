@@ -340,8 +340,8 @@ More consistent
 - Category labels are chosen in English first behind the scenes, then shown in the category language you selected under **Settings → Category language**.
 - Suggested filenames for image, document, and supported audio/video rename flows are in the selected **Settings → Category language** too.
 - Document analysis (local or API text model, including scanned PDFs) and picture analysis through an API vision connection ask for filenames directly in that language, while preserving proper nouns and identifiers. No translation request follows.
-- Local picture models, audio/video tags, media in rename-only runs and fallback names are still named in English first and then translated.
-- A saved name is not translated again once it is known to be in your category language, and a name you typed during review is never translated. Names saved by earlier versions are translated once on the next run.
+- Local picture models, audio/video tags and fallback names (used when the model returns no usable filename) are still named in English first and then translated.
+- A saved name already in your category language is not translated again. Other saved names are translated when you change the category language, except names you type during review, which are never translated. Names saved by earlier versions, including ones typed then, are translated once on the next run in a non-English language.
 - With English as the category language, naming requests are unchanged.
 - The list is model-dependent for built-in local models. **Gemma 3 4B IT**, **Qwen3.5 4B**, and **Custom** local models expose the full app-supported category-language list. Legacy **Mistral 7B** configurations expose a smaller supported subset, and **Gemma 1.1 7B** stays English-only.
 - When the supported list is long, the menu is grouped into alphabetical submenus to keep it usable on smaller screens.

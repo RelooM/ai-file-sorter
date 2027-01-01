@@ -1747,8 +1747,6 @@ TEST_CASE("Names from earlier English evidence are translated once", "[content-r
 {
     const bool rename_only = GENERATE(false, true);
     const bool saved_row = GENERATE(false, true);
-    // Rename-only rows without a category are translated for display only, so their rows are left out here.
-    if (rename_only && saved_row) return;
     CAPTURE(rename_only, saved_row);
     DocumentFixture fixture(rename_only);
     const auto log = std::make_shared<LanguageLog>();
@@ -1769,6 +1767,52 @@ TEST_CASE("Names from earlier English evidence are translated once", "[content-r
         CHECK(log->translations() == 1);
         CHECK(log->summaries() == 1);
     }
+}
+
+TEST_CASE("Closing the review keeps a translated rename-only name with its language",
+          "[content-routing][filename-language]")
+{
+    EnvVarGuard platform_guard("QT_QPA_PLATFORM", preferred_qt_test_platform());
+    const bool typed = GENERATE(false, true);
+    CAPTURE(typed);
+    DocumentFixture fixture(true);
+    fixture.settings.set_category_language(CategoryLanguage::German);
+    const auto log = std::make_shared<LanguageLog>();
+    fixture.configure = localize_with(log);
+    require_completed(fixture.run());
+    if (typed) {
+        REQUIRE(fixture.database->set_suggested_name_language(fixture.source.path().string(), "note.txt",
+                                                              FileType::File, "*"));
+    }
+
+    const auto review_and_close = [&](CategoryLanguage language, const std::string& expected) {
+        fixture.settings.set_category_language(language);
+        const auto result = fixture.run();
+        require_completed(result);
+        REQUIRE(result.review.size() == 1);
+        CHECK(result.review.front().suggested_name == expected);
+        TempDir undo;
+        CategorizationDialog dialog(fixture.database.get(), true, undo.path().string(), language);
+        dialog.test_set_entries(result.review);
+        dialog.close();
+        REQUIRE(fixture.saved());
+        CHECK(fixture.saved()->suggested_name == expected);
+        CHECK(fixture.saved()->category.empty());
+    };
+
+    log->translation = "politique_confidentialite";
+    const std::string french = typed ? "datenschutz_richtlinie.txt" : "politique_confidentialite.txt";
+    for (int run = 0; run < 2; ++run) {
+        CAPTURE(run);
+        review_and_close(CategoryLanguage::French, french);
+        CHECK(name_language(fixture) == (typed ? "*" : "French"));
+        CHECK(log->translations() == (typed ? 0 : 1));
+    }
+
+    log->translation = "datenschutz_richtlinie";
+    review_and_close(CategoryLanguage::German, "datenschutz_richtlinie.txt");
+    CHECK(name_language(fixture) == (typed ? "*" : "German"));
+    CHECK(log->translations() == (typed ? 0 : 2));
 }
 
 TEST_CASE("A saved name the translation leaves unchanged is not asked about again",

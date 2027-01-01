@@ -429,6 +429,7 @@ Filename language (`[filename-language]`):
 - `test_content_analysis_cache.cpp` and `test_database_manager_rename_only.cpp`: the language of a name is stored, added to existing databases and dropped when the name changes.
 - `test_content_context_routing.cpp`: direct names are not translated, English evidence is translated once, failed translations are retried, typed names are kept, and English runs send the same requests as before.
 - `test_categorization_dialog.cpp`: typed names are marked, numbering by the dialog is not.
+- Reserved Windows device names are rejected as direct filenames, and closing the review keeps a translated rename-only name together with its language.
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[filename-language]"`.
 

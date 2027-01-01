@@ -1,6 +1,7 @@
 #include "ImageFilenamePolicy.hpp"
 #include "Utils.hpp"
 
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 #include <unordered_set>
@@ -124,7 +125,16 @@ std::string ImageFilenamePolicy::sanitize_localized_filename(const std::string& 
         if (!stem.isEmpty() && stem.back().isHighSurrogate()) stem.chop(1);
     }
     while (stem.endsWith('_')) stem.chop(1);
-    return stem.toUtf8().toStdString();
+    const std::string result = stem.toUtf8().toStdString();
+    return is_reserved_device_name(result) ? std::string() : result;
+}
+
+bool ImageFilenamePolicy::is_reserved_device_name(const std::string& stem) {
+    // Windows also reserves the port names with superscript digits.
+    static const QRegularExpression pattern(
+        QStringLiteral("\\A(con|prn|aux|nul|(com|lpt)[0-9\\x{00B9}\\x{00B2}\\x{00B3}])\\z"),
+        QRegularExpression::CaseInsensitiveOption);
+    return pattern.match(QString::fromStdString(stem)).hasMatch();
 }
 
 std::string ImageFilenamePolicy::sanitize_filename(const std::string& value,

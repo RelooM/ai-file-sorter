@@ -2582,6 +2582,12 @@ AnalysisRunResult AnalysisCoordinator::execute()
                     entry.suggested_name = localized;
                     if (persist_updates) {
                         persist_cached_suggestion(entry, localized);
+                    } else {
+                        // A rename-only row without a category: name and language are saved together, so
+                        // the review cannot pair the new name with the old language.
+                        app_.db_manager.update_suggested_name(
+                            entry.file_path, entry.file_name, entry.type, localized,
+                            rename_language == CategoryLanguage::English ? std::string() : rename_language_name);
                     }
                 }
             };

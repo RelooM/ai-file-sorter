@@ -1800,6 +1800,28 @@ std::string DatabaseManager::get_suggested_name_language(const std::string& dir_
     return value ? reinterpret_cast<const char*>(value) : "";
 }
 
+bool DatabaseManager::update_suggested_name(const std::string& dir_path,
+                                            const std::string& file_name,
+                                            FileType file_type,
+                                            const std::string& suggested_name,
+                                            const std::string& language) {
+    if (!db) return false;
+    ConnectionLock lock(db);
+    if (!ensure_path_aliases()) return false;
+    auto statement = prepare_statement(db,
+        "UPDATE file_categorization SET suggested_name = ?4, suggested_name_language = ?5 "
+        "WHERE dir_path IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?1)) "
+        "AND file_name IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?2)) "
+        "AND file_type = ?3;");
+    if (!statement) return false;
+    sqlite3_bind_text(statement.get(), 1, dir_path.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 2, file_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 3, file_type == FileType::File ? "F" : "D", -1, SQLITE_STATIC);
+    sqlite3_bind_text(statement.get(), 4, suggested_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 5, language.c_str(), -1, SQLITE_TRANSIENT);
+    return sqlite3_step(statement.get()) == SQLITE_DONE && sqlite3_changes(db) > 0;
+}
+
 bool DatabaseManager::set_suggested_name_language(const std::string& dir_path,
                                                   const std::string& file_name,
                                                   FileType file_type, const std::string& language) {

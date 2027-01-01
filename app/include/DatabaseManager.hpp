@@ -83,6 +83,12 @@ public:
      */
     std::string get_suggested_name_language(const std::string& dir_path, const std::string& file_name,
                                             FileType file_type);
+    /**
+     * @brief Replaces the saved name and the language it is written in, leaving the category alone.
+     * @return True when a row was updated.
+     */
+    bool update_suggested_name(const std::string& dir_path, const std::string& file_name, FileType file_type,
+                               const std::string& suggested_name, const std::string& language);
     /** @brief Record the language of the saved suggested name. @return True when a row was updated. */
     bool set_suggested_name_language(const std::string& dir_path, const std::string& file_name,
                                      FileType file_type, const std::string& language);

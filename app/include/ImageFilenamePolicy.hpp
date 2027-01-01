@@ -34,6 +34,11 @@ std::string sanitize_localized_filename(const std::string& value, size_t max_wor
                                         const std::filesystem::path& original);
 
 /**
+ * @brief Whether Windows reserves this filename stem for a device, such as "con" or "com1".
+ */
+bool is_reserved_device_name(const std::string& stem);
+
+/**
  * @brief Convert model output to a safe Unicode filename stem.
  * @param value Model response or fallback description.
  * @param max_words Maximum number of distinct meaningful words.

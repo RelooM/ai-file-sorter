@@ -101,6 +101,18 @@ TEST_CASE("Document filenames are requested directly in the category language",
         CHECK(result.suggested_name == "pr\xc3\xbc" "fbericht_f\xc3\xbcr_stra\xc3\x9f" "e_2026.txt");
         CHECK(result.name_language == "German");
     }
+    SECTION("a reserved device name falls back to the summary") {
+        FixedAnalysisClient client(R"({"summary":"Road inspection results.","filename":"CON.txt"})");
+        const auto result = analyzer.analyze(path, client);
+        CHECK(result.suggested_name == "road_inspection_results.txt");
+        CHECK(result.name_language.empty());
+    }
+    SECTION("a bare reserved device name falls back to the summary") {
+        FixedAnalysisClient client(R"({"summary":"Road inspection results.","filename":"nul"})");
+        const auto result = analyzer.analyze(path, client);
+        CHECK(result.suggested_name == "road_inspection_results.txt");
+        CHECK(result.name_language.empty());
+    }
     SECTION("an empty filename falls back to the summary without claiming a language") {
         FixedAnalysisClient client(R"({"summary":"Road inspection results.","filename":""})");
         const auto result = analyzer.analyze(path, client);

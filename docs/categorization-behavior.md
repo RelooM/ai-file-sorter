@@ -89,12 +89,16 @@ JSON filename wrapper is unwrapped without adding its keys to the filename.
 - Document analysis and API vision connections ask the model for the filename
   directly in a non-English category language. Only the model's filename field
   counts as written in that language; the language of a reply is not detected.
-- Local picture models, audio/video tags, media in rename-only runs and fallback
-  names are named in English first and then translated.
+- Local picture models, audio/video tags and fallback names are named in English
+  first and then translated. A reply that is only a reserved Windows device name,
+  such as `con` or `nul`, is not used as a direct filename.
 - The language of a saved name is recorded with it. Names in the current language
   and names typed during review are not translated. A name recorded in another
-  language, or saved without a record, is translated into a non-English category
-  language. A failed translation is tried again on a later run.
+  language, or saved without a record (as by earlier versions, typed names
+  included), is translated into a non-English category language. A failed
+  translation is tried again on a later run.
+- A translation shown in the review is saved with its language, also for
+  rename-only files without a category.
 - Switching to English keeps saved names; only a name known to be in another
   language is translated back.
 - Category names stay English-canonical and descriptions are unchanged. With

@@ -98,6 +98,17 @@ TEST_CASE("Localized filenames respect the word and length limits", "[unicode-bo
     CHECK(ImageFilenamePolicy::sanitize_localized_filename(odd + "\xf0\xa0\x80\x8b", 6, "a.txt") == odd);
 }
 
+TEST_CASE("Localized filenames reject names Windows reserves", "[unicode-boundaries][filename-language]")
+{
+    const auto reserved = GENERATE(std::string("con"), std::string("CON"), std::string("\"Aux\""), std::string("nul.txt"),
+                                   std::string("prn"), std::string("com1"), std::string("lpt9"),
+                                   std::string("com\xc2\xb9"));
+    CAPTURE(reserved);
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(reserved, 3, "a.txt").empty());
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename("con man", 3, "a.txt") == "con_man");
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename("Konto", 3, "a.txt") == "konto");
+}
+
 TEST_CASE("Translated taxonomy accepts wrapped JSON and collapsed pairs", "[unicode-boundaries]")
 {
     const auto response = GENERATE(std::string(R"({"category":"Logiciels","subcategory":"Navigateurs"})"),

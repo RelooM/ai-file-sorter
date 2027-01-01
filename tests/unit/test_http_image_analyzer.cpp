@@ -167,6 +167,24 @@ TEST_CASE("HTTP vision does not claim a language for a name derived from the des
     CHECK(result.name_language.empty());
 }
 
+TEST_CASE("HTTP vision skips a reserved device name as a filename", "[http-vision][filename-language]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    ChatCompletionTestServer server;
+    server.respond = [&](const auto&) {
+        return ChatCompletionTestServer::answer(server.requests.size() == 1
+            ? QStringLiteral("Red boat crosses quiet lake.") : QStringLiteral("AUX"));
+    };
+    ImageAnalyzerSettings settings;
+    settings.filename_language = CategoryLanguage::German;
+    HttpImageAnalyzer analyzer(connection(server), settings);
+    const auto path = write_image(temp);
+    const auto result = server.run([&] { return analyzer.analyze(path); });
+    CHECK(result.suggested_name == "red_boat_crosses.PNG");
+    CHECK(result.name_language.empty());
+}
+
 TEST_CASE("HTTP vision rejects unusable responses and preserves server diagnostics", "[http-vision]")
 {
     QtAppContext qt;

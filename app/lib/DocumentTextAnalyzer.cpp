@@ -526,6 +526,10 @@ DocumentAnalysisResult DocumentTextAnalyzer::analyze(const std::filesystem::path
     if (sanitized.empty()) {
         sanitized = sanitize_filename(filename, settings_.max_filename_words, settings_.max_filename_length);
     }
+    if (settings_.filename_language != CategoryLanguage::English &&
+        ImageFilenamePolicy::is_reserved_device_name(sanitized)) {
+        sanitized.clear(); // Rejected above; the English rules must not bring it back.
+    }
     if (sanitized.empty()) {
         sanitized = sanitize_filename(summary, settings_.max_filename_words, settings_.max_filename_length);
     }

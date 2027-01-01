@@ -150,6 +150,10 @@ ImageAnalysisResult HttpImageAnalyzer::analyze(const std::filesystem::path& imag
     if (stem.empty()) {
         stem = ImageFilenamePolicy::sanitize_filename(raw_filename, settings_.max_filename_words);
     }
+    if (settings_.filename_language != CategoryLanguage::English &&
+        ImageFilenamePolicy::is_reserved_device_name(stem)) {
+        stem.clear(); // Rejected above; the English rules must not bring it back.
+    }
     if (stem.empty()) {
         stem = ImageFilenamePolicy::sanitize_filename(result.description, settings_.max_filename_words);
     }
