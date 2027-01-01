@@ -425,7 +425,9 @@ std::optional<CustomApiEndpoint> page_transcription_endpoint(const Settings& set
 std::string connection_settings(const CustomApiEndpoint& endpoint)
 {
     return endpoint.base_url + '\n' + endpoint.model + '\n' + endpoint.api_key + '\n' +
-        endpoint.thinking_level + '\n' + std::to_string(endpoint.thinking_budget_tokens);
+        // Refused requests are retried for documents and scans, which use the read content level.
+        thinking_for(endpoint, ThinkingGroup::ReadContent).level + '\n' +
+        std::to_string(endpoint.thinking_budget_tokens);
 }
 
 std::string settings_id(const std::string& settings)

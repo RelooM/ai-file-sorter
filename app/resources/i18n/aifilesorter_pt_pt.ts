@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Clique em OK para ativar esta definição ou em Cancelar para a deixar desativada.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Igual à ligação</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Nível de raciocínio: ler conteúdo</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Nível de raciocínio: atribuir nomes</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Nível de raciocínio: escolher pasta</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Usado nos resumos de documentos, incluindo os nomes de ficheiro sugeridos, nas descrições de imagens e nas páginas digitalizadas.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Usado nas categorias, traduções e nomes de ficheiros de imagem.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Usado para comparar as pastas existentes e sugerir novas ao ordenar numa estrutura de pastas existente.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

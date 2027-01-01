@@ -60,6 +60,10 @@ private:
      * @brief Validate inputs and update the ok button state.
      */
     void validate_inputs();
+    /**
+     * @brief Enable the thinking budget while any kind of request still thinks.
+     */
+    void update_thinking_budget_enabled();
 
     QLineEdit* name_edit{nullptr};
     QTextEdit* description_edit{nullptr};
@@ -68,6 +72,9 @@ private:
     QLineEdit* api_key_edit{nullptr};
     QCheckBox* show_api_key_checkbox{nullptr};
     QComboBox* thinking_level_combo{nullptr};
+    QComboBox* thinking_read_content_combo{nullptr};
+    QComboBox* thinking_name_combo{nullptr};
+    QComboBox* thinking_choose_folder_combo{nullptr};
     QSpinBox* thinking_budget_spin{nullptr};
     QSpinBox* request_timeout_spin{nullptr};
     QCheckBox* image_analysis_checkbox{nullptr};

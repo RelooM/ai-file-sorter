@@ -117,7 +117,37 @@ struct CustomApiEndpoint {
     int request_timeout_seconds{0};
     /** @brief Sent as reasoning_effort: "none", "low", "medium" or "high"; empty sends nothing. */
     std::string thinking_level;
+    /** @brief Override of thinking_level for reading documents, images and scanned pages; empty follows it. */
+    std::string thinking_level_read_content;
+    /** @brief Override of thinking_level for categories, translations and filenames; empty follows it. */
+    std::string thinking_level_name;
+    /** @brief Override of thinking_level for choosing destination folders; empty follows it. */
+    std::string thinking_level_choose_folder;
 };
+
+/** @brief Kinds of requests that can use their own thinking level. */
+enum class ThinkingGroup { ReadContent, Name, ChooseFolder };
+
+/** @brief Thinking level and budget to send with one request. */
+struct ThinkingSettings {
+    std::string level;
+    int budget_tokens{0};
+};
+
+/**
+ * @brief Resolve the thinking settings of a connection for one kind of request.
+ * @param endpoint Custom API connection.
+ * @param group Kind of request.
+ * @return The group's level, else the connection's, and the connection's budget unless that level is Off.
+ */
+inline ThinkingSettings thinking_for(const CustomApiEndpoint& endpoint, ThinkingGroup group) {
+    const std::string& override_level =
+        group == ThinkingGroup::ReadContent ? endpoint.thinking_level_read_content
+        : group == ThinkingGroup::Name      ? endpoint.thinking_level_name
+                                            : endpoint.thinking_level_choose_folder;
+    const std::string& level = override_level.empty() ? endpoint.thinking_level : override_level;
+    return {level, level == "none" ? 0 : endpoint.thinking_budget_tokens};
+}
 
 /**
  * @brief Returns true when the custom endpoint has the required fields.

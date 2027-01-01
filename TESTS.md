@@ -3542,6 +3542,16 @@ Thinking level (same setup; filter `"[thinking-level]"`):
 | Custom API dialog keeps the thinking level and greys out the budget when Off | Load and return each level; Off disables the budget spin box and keeps its value. |
 | Custom API text requests carry the thinking level | Default sends no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
 | HTTP vision applies the connection's thinking level to both requests | The same rules for both image-analysis requests. |
+| Custom API thinking overrides persist and can be reset to the connection level | Round-trip a different level per request group, then reset all three, save and reload. |
+| Missing and unknown stored thinking overrides follow the connection | Missing or unrecognized override keys load as empty and leave `ThinkingLevel` alone. |
+| Custom API dialog keeps the thinking override of each request group | Load and return each choice of the three override boxes; **Same as connection** is stored empty. |
+| Custom API dialog greys out the budget only when every request group is Off | Any one group that still thinks enables the budget spin box. |
+| A thinking override replaces only the level of its request group | Overrides and fallback per group; no budget for Off, the connection's budget otherwise. |
+| API text requests use the thinking level of their request group | Document summaries, completions, categorization and folder selection each send their group's level and budget. |
+| Without thinking overrides every API text request is the same as before | Document and folder-selection requests equal the completion and categorization requests. |
+| HTTP vision uses the read content level for content and the name level for filenames | Image description and scanned page use one level, the image filename the other. |
+| Rejected scans are uploaded again only when the level for reading content changes | Name and folder overrides cause no new upload; the read content level does (needs PDFium). |
+| HeadlessAnalysisCommand sends the name and choose folder thinking levels | An existing-folder run sends one level when naming and another when choosing the folder. |
 
 ### Scanned PDFs read by an API vision model
 

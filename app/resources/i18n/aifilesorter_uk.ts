@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Натисніть OK, щоб увімкнути цей параметр, або Скасувати, щоб залишити його вимкненим.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Як у підключенні</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Рівень міркувань: читання вмісту</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Рівень міркувань: назви</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Рівень міркувань: вибір теки</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Використовується для підсумків документів, зокрема запропонованих імен файлів, описів зображень і сканованих сторінок.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Використовується для категорій, перекладів та імен файлів зображень.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Використовується для порівняння наявних тек і пропонування нових під час сортування в наявну структуру тек.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

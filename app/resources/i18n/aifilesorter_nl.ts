@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Klik op OK om deze instelling in te schakelen of op Annuleren om deze uitgeschakeld te laten.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Zelfde als verbinding</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Denkniveau: inhoud lezen</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Denkniveau: benoemen</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Denkniveau: map kiezen</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Wordt gebruikt voor documentsamenvattingen, inclusief de voorgestelde bestandsnamen, beeldbeschrijvingen en gescande pagina&apos;s.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Wordt gebruikt voor categorieën, vertalingen en namen van afbeeldingsbestanden.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Wordt gebruikt om bestaande mappen te vergelijken en nieuwe voor te stellen bij het sorteren in een bestaande mapstructuur.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

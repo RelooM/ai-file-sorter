@@ -421,3 +421,170 @@ TEST_CASE("Custom API text requests carry the thinking level", "[thinking-level]
         CHECK(request.contains("reasoning_budget_tokens") == !off);
     }
 }
+
+TEST_CASE("Custom API thinking overrides persist and can be reset to the connection level", "[thinking-level]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+
+    Settings settings;
+    settings.load();
+    CustomApiEndpoint endpoint;
+    endpoint.name = "Thinking server";
+    endpoint.base_url = "http://localhost:1234/v1";
+    endpoint.model = "thinking-model";
+    endpoint.thinking_level = "low";
+    // Different values per group, so that mixed-up keys cannot pass.
+    const auto [read_content, name, choose_folder] = GENERATE(table<std::string, std::string, std::string>({
+        {"none", "low", "medium"}, {"low", "medium", "high"}, {"medium", "high", "none"}, {"high", "none", "low"}}));
+    endpoint.thinking_level_read_content = read_content;
+    endpoint.thinking_level_name = name;
+    endpoint.thinking_level_choose_folder = choose_folder;
+    endpoint.id = settings.upsert_custom_api_endpoint(endpoint);
+    REQUIRE(settings.save());
+
+    Settings reloaded;
+    reloaded.load();
+    auto loaded = reloaded.find_custom_api_endpoint(endpoint.id);
+    CHECK(loaded.thinking_level == "low");
+    CHECK(loaded.thinking_level_read_content == read_content);
+    CHECK(loaded.thinking_level_name == name);
+    CHECK(loaded.thinking_level_choose_folder == choose_folder);
+
+    loaded.thinking_level_read_content.clear();
+    loaded.thinking_level_name.clear();
+    loaded.thinking_level_choose_folder.clear();
+    reloaded.upsert_custom_api_endpoint(loaded);
+    REQUIRE(reloaded.save());
+
+    Settings cleared;
+    cleared.load();
+    const auto result = cleared.find_custom_api_endpoint(endpoint.id);
+    REQUIRE(result.id == endpoint.id);
+    CHECK(result.thinking_level == "low");
+    CHECK(result.thinking_level_read_content.empty());
+    CHECK(result.thinking_level_name.empty());
+    CHECK(result.thinking_level_choose_folder.empty());
+}
+
+TEST_CASE("Missing and unknown stored thinking overrides follow the connection", "[thinking-level]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    Settings settings;
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path) << "[CustomApis]\nCustomApiIds=legacy,unknown\n"
+        "[CustomApi_legacy]\nName=Legacy\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\nThinkingLevel=low\n"
+        "[CustomApi_unknown]\nName=Unknown\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\nThinkingLevel=low\n"
+        "ThinkingLevelReadContent=maximum\nThinkingLevelName=Low\nThinkingLevelChooseFolder=default\n";
+    settings.load();
+
+    for (const std::string id : {"legacy", "unknown"}) {
+        INFO(id);
+        const auto endpoint = settings.find_custom_api_endpoint(id);
+        REQUIRE(endpoint.id == id);
+        CHECK(endpoint.thinking_level == "low");
+        CHECK(endpoint.thinking_level_read_content.empty());
+        CHECK(endpoint.thinking_level_name.empty());
+        CHECK(endpoint.thinking_level_choose_folder.empty());
+    }
+}
+
+TEST_CASE("Custom API dialog keeps the thinking override of each request group", "[thinking-level]")
+{
+    QtAppContext qt;
+    const CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model",
+                                     false, 2048, 300, "low", "none", "medium", "high"};
+    CustomApiDialog editor(nullptr, endpoint);
+    CHECK(editor.result().thinking_level == "low");
+    CHECK(editor.result().thinking_level_read_content == "none");
+    CHECK(editor.result().thinking_level_name == "medium");
+    CHECK(editor.result().thinking_level_choose_folder == "high");
+
+    const std::vector<std::pair<QString, std::string>> choices{
+        {QStringLiteral("Same as connection"), ""}, {QStringLiteral("Off"), "none"},
+        {QStringLiteral("Low"), "low"}, {QStringLiteral("Medium"), "medium"},
+        {QStringLiteral("High"), "high"}};
+    const std::vector<std::pair<QString, std::string CustomApiEndpoint::*>> combos{
+        {QStringLiteral("apiThinkingReadContent"), &CustomApiEndpoint::thinking_level_read_content},
+        {QStringLiteral("apiThinkingName"), &CustomApiEndpoint::thinking_level_name},
+        {QStringLiteral("apiThinkingChooseFolder"), &CustomApiEndpoint::thinking_level_choose_folder}};
+    CustomApiDialog fresh;
+    for (const auto& [object_name, member] : combos) {
+        INFO(object_name.toStdString());
+        auto* combo = editor.findChild<QComboBox*>(object_name);
+        REQUIRE(combo);
+        REQUIRE(combo->count() == 5);
+        CHECK(combo->itemData(0).toString().isEmpty());
+        for (int i = 0; i < combo->count(); ++i) {
+            combo->setCurrentIndex(i);
+            CHECK(combo->currentText() == choices[i].first);
+            CHECK(editor.result().*member == choices[i].second);
+        }
+        CHECK((fresh.result().*member).empty());
+    }
+}
+
+TEST_CASE("Custom API dialog greys out the budget only when every request group is Off", "[thinking-level]")
+{
+    QtAppContext qt;
+    const auto find_budget = [](CustomApiDialog& editor) {
+        return editor.findChild<QSpinBox*>(QStringLiteral("apiThinkingBudget"));
+    };
+    CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model",
+                               false, 2048, 300, "none"};
+    CustomApiDialog off(nullptr, endpoint);
+    REQUIRE(find_budget(off));
+    CHECK_FALSE(find_budget(off)->isEnabled());
+
+    for (const QString object_name : {QStringLiteral("apiThinkingReadContent"), QStringLiteral("apiThinkingName"),
+                                      QStringLiteral("apiThinkingChooseFolder")}) {
+        INFO(object_name.toStdString());
+        auto* combo = off.findChild<QComboBox*>(object_name);
+        REQUIRE(combo);
+        combo->setCurrentIndex(combo->findData(QStringLiteral("low")));
+        CHECK(find_budget(off)->isEnabled());
+        combo->setCurrentIndex(0);
+        CHECK_FALSE(find_budget(off)->isEnabled());
+    }
+    CHECK(find_budget(off)->value() == 2048);
+
+    endpoint.thinking_level_name = "low";
+    CustomApiDialog one_group_on(nullptr, endpoint);
+    CHECK(find_budget(one_group_on)->isEnabled());
+
+    endpoint.thinking_level = "low";
+    endpoint.thinking_level_read_content = "none";
+    endpoint.thinking_level_name = "none";
+    endpoint.thinking_level_choose_folder = "none";
+    CustomApiDialog every_group_off(nullptr, endpoint);
+    CHECK_FALSE(find_budget(every_group_off)->isEnabled());
+    CHECK(every_group_off.result().thinking_budget_tokens == 2048);
+}
+
+TEST_CASE("A thinking override replaces only the level of its request group", "[thinking-level]")
+{
+    CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model"};
+    endpoint.thinking_level = "low";
+    endpoint.thinking_budget_tokens = 2048;
+
+    for (const auto group : {ThinkingGroup::ReadContent, ThinkingGroup::Name, ThinkingGroup::ChooseFolder}) {
+        CHECK(thinking_for(endpoint, group).level == "low");
+        CHECK(thinking_for(endpoint, group).budget_tokens == 2048);
+    }
+
+    endpoint.thinking_level_read_content = "none";
+    endpoint.thinking_level_choose_folder = "high";
+    CHECK(thinking_for(endpoint, ThinkingGroup::ReadContent).level == "none");
+    CHECK(thinking_for(endpoint, ThinkingGroup::ReadContent).budget_tokens == 0);
+    CHECK(thinking_for(endpoint, ThinkingGroup::Name).level == "low");
+    CHECK(thinking_for(endpoint, ThinkingGroup::Name).budget_tokens == 2048);
+    CHECK(thinking_for(endpoint, ThinkingGroup::ChooseFolder).level == "high");
+    CHECK(thinking_for(endpoint, ThinkingGroup::ChooseFolder).budget_tokens == 2048);
+
+    // The connection's budget applies to a group that thinks although the connection is Off.
+    endpoint.thinking_level = "none";
+    CHECK(thinking_for(endpoint, ThinkingGroup::Name).budget_tokens == 0);
+    CHECK(thinking_for(endpoint, ThinkingGroup::ChooseFolder).budget_tokens == 2048);
+}

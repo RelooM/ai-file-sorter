@@ -108,12 +108,14 @@ When a scan is tried again depends on why it failed:
 - **Page refused or no readable text**: the server rejected the request (any other
   HTTP 4xx), the reply was used up by thinking or empty, or the pages had no
   readable text. It is tried again only after the visual model's URL, model, API
-  key, **Thinking level** or **Thinking budget** changes. Changes made only on the
-  server are not noticed; clear the categorization cache to try again.
+  key, level for reading content (**Thinking: read content**, or **Thinking
+  level** while that is **Same as connection**) or **Thinking budget** changes.
+  Changes made only on the server are not noticed; clear the categorization cache
+  to try again.
 - **Text model refused the pages' text**: the text model rejected the request (any
   other HTTP 4xx), or its reply was used up by thinking or empty. The pages are sent
-  again only after the text model or its URL, API key, **Thinking level** or
-  **Thinking budget** changes.
+  again only after the text model or its URL, API key, level for reading content
+  or **Thinking budget** changes.
 - **Pages cannot be rendered**: it is not tried again until the file or the text
   analysis settings change.
 

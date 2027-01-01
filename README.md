@@ -1484,9 +1484,13 @@ Prefer an OpenAI-compatible endpoint such as **LM Studio**, **Ollama**, or your 
 
 Local and private-network API servers do not require public internet access. AI File Sorter connects directly to the configured custom endpoint and reports any connection errors from that request.
 
-For thinking models, the connection dialog has three optional settings:
+For thinking models, the connection dialog has these optional settings:
 
 - **Thinking level** - sent as `reasoning_effort` (`none`, `low`, `medium` or `high`) with each request. **Default** sends nothing; keep it if the server does not support `reasoning_effort`. **Off** turns thinking off and ignores the thinking budget. With **Low**, **Medium** or **High**, set a thinking budget so thinking leaves room for the answer.
+- **Thinking: read content**, **Thinking: name** and **Thinking: choose folder** - use another level for one kind of request. **Same as connection** (default) follows **Thinking level**. An override replaces only the level: the thinking budget and request timeout of the connection still apply, and the budget is sent unless that level is **Off**.
+  - **Read content**: document summaries (including their suggested filenames), image descriptions and scanned pages.
+  - **Name**: categories, translations and image filenames.
+  - **Choose folder**: comparing existing folders and suggesting new ones with **Use existing folder structure**.
 - **Thinking budget (tokens)** - sends `reasoning_budget_tokens` with each request and raises any `max_tokens` limit so the answer keeps its own room. **Off** (0) leaves requests unchanged; keep it off if the server does not support `reasoning_budget_tokens`.
 - **Request timeout (seconds)** - how long to wait for each reply. Increase it when using a large thinking budget. **Default** (0) uses `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT`, or 60 seconds. Folder-name translation waits 45 seconds unless the connection sets a **Request timeout**; the environment variable does not lengthen it.
 

@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Cliquez sur OK pour activer ce paramètre ou sur Annuler pour le laisser désactivé.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Comme la connexion</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Niveau de réflexion : lire le contenu</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Niveau de réflexion : nommer</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Niveau de réflexion : choisir le dossier</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Utilisé pour les résumés de documents, y compris les noms de fichiers proposés, les descriptions d&apos;images et les pages numérisées.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Utilisé pour les catégories, les traductions et les noms de fichiers image.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Utilisé pour comparer les dossiers existants et en proposer de nouveaux lors du tri dans une structure de dossiers existante.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

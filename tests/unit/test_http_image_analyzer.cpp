@@ -376,3 +376,92 @@ TEST_CASE("Headless image renaming uses the persisted vision API and supports ex
     }
     CHECK(std::filesystem::exists(path));
 }
+
+TEST_CASE("API text requests use the thinking level of their request group", "[chat-transport][thinking-level]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    endpoint.thinking_level = "low";
+    endpoint.thinking_budget_tokens = 2048;
+    endpoint.thinking_level_read_content = "none";
+    endpoint.thinking_level_name = "medium";
+    endpoint.thinking_level_choose_folder = "high";
+    LLMClient concrete(endpoint);
+    ILLMClient& client = concrete;
+    server.run([&] { return client.complete_document_prompt("task", 100); });
+    server.run([&] { return client.complete_prompt("task", 100); });
+    server.run([&] { return client.categorize_file("report.pdf", "report.pdf", FileType::File, ""); });
+    server.run([&] {
+        return client.categorize_file_constrained("report.pdf", "report.pdf", FileType::File, "", {});
+    });
+    REQUIRE(server.requests.size() == 4);
+    const std::vector<std::string> levels{"none", "medium", "medium", "high"};
+    for (std::size_t i = 0; i < levels.size(); ++i) {
+        INFO(i);
+        const auto& json = server.requests[i].json;
+        CHECK(json.value("reasoning_effort").toString() == QString::fromStdString(levels[i]));
+        CHECK(json.contains("reasoning_budget_tokens") == (levels[i] != "none"));
+        CHECK(json.value("reasoning_budget_tokens").toInt() == (levels[i] != "none" ? 2048 : 0));
+    }
+    CHECK(server.requests[0].json.value("max_tokens").toInt() == 100);
+    CHECK(server.requests[1].json.value("max_tokens").toInt() ==
+          ChatCompletionTransport::output_token_limit(100, 2048));
+    CHECK_FALSE(server.requests[2].json.contains("max_tokens"));
+    CHECK_FALSE(server.requests[3].json.contains("max_tokens"));
+}
+
+TEST_CASE("Without thinking overrides every API text request is the same as before", "[chat-transport][thinking-level]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    endpoint.thinking_level = GENERATE("", "none", "high");
+    endpoint.thinking_budget_tokens = 2048;
+    LLMClient concrete(endpoint);
+    ILLMClient& client = concrete;
+    server.run([&] { return client.complete_document_prompt("task", 100); });
+    server.run([&] { return client.complete_prompt("task", 100); });
+    server.run([&] {
+        return client.categorize_file_constrained("report.pdf", "report.pdf", FileType::File, "", {});
+    });
+    server.run([&] { return client.categorize_file("report.pdf", "report.pdf", FileType::File, ""); });
+    REQUIRE(server.requests.size() == 4);
+    CHECK(server.requests[0].json == server.requests[1].json);
+    CHECK(server.requests[2].json == server.requests[3].json);
+}
+
+TEST_CASE("HTTP vision uses the read content level for content and the name level for filenames",
+          "[http-vision][thinking-level]")
+{
+    QtAppContext qt;
+    TempDir temp;
+    ChatCompletionTestServer server;
+    auto endpoint = connection(server);
+    const auto [read_content, name] = GENERATE(table<std::string, std::string>({
+        {"none", "high"}, {"medium", "none"}}));
+    CAPTURE(read_content, name);
+    endpoint.thinking_level = "none";
+    endpoint.thinking_budget_tokens = 2048;
+    endpoint.thinking_level_read_content = read_content;
+    endpoint.thinking_level_name = name;
+    endpoint.thinking_level_choose_folder = "low";
+    HttpImageAnalyzer analyzer(endpoint);
+    const auto path = write_image(temp);
+    server.run([&] { return analyzer.analyze(path); });
+    QImage page(64, 64, QImage::Format_Grayscale8);
+    page.fill(Qt::white);
+    server.run([&] { return analyzer.transcribe_page(page); });
+    REQUIRE(server.requests.size() == 3);
+    const std::vector<std::string> levels{read_content, name, read_content};
+    const std::vector<int> answer_tokens{512, 128, 2048};
+    for (std::size_t i = 0; i < levels.size(); ++i) {
+        INFO(i);
+        const bool off = levels[i] == "none";
+        const auto& json = server.requests[i].json;
+        CHECK(json.value("reasoning_effort").toString() == QString::fromStdString(levels[i]));
+        CHECK(json.contains("reasoning_budget_tokens") == !off);
+        CHECK(json.value("max_tokens").toInt() ==
+              ChatCompletionTransport::output_token_limit(answer_tokens[i], off ? 0 : 2048));
+    }
+}

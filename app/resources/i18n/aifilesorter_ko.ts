@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 이 설정을 활성화하려면 확인을, 비활성화 상태로 두려면 취소를 클릭하세요.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>연결 설정과 동일</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>사고 수준: 내용 읽기</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>사고 수준: 이름 지정</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>사고 수준: 폴더 선택</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>제안 파일 이름을 포함한 문서 요약, 이미지 설명, 스캔한 페이지에 사용됩니다.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>카테고리, 번역, 이미지 파일 이름에 사용됩니다.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>기존 폴더 구조로 정렬할 때 기존 폴더를 비교하고 새 폴더를 제안하는 데 사용됩니다.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

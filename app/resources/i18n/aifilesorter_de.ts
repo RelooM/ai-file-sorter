@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Klicken Sie auf OK, um diese Einstellung zu aktivieren, oder auf Abbrechen, um sie deaktiviert zu lassen.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Wie Verbindung</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Denkstufe: Inhalte lesen</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Denkstufe: Benennen</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Denkstufe: Ordner wählen</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Gilt für Dokumentzusammenfassungen samt vorgeschlagener Dateinamen, Bildbeschreibungen und gescannte Seiten.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Gilt für Kategorien, Übersetzungen und Bilddateinamen.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Gilt für den Vergleich vorhandener Ordner und Vorschläge für neue beim Sortieren in eine vorhandene Ordnerstruktur.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

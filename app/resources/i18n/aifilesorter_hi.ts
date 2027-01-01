@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 इस सेटिंग को सक्षम करने के लिए ठीक पर क्लिक करें या इसे अक्षम रखने के लिए रद्द करें पर क्लिक करें।</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>कनेक्शन के समान</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>सोचने का स्तर: सामग्री पढ़ना</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>सोचने का स्तर: नाम देना</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>सोचने का स्तर: फ़ोल्डर चुनना</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>दस्तावेज़ों के सारांश (सुझाए गए फ़ाइल नामों सहित), चित्रों के विवरण और स्कैन किए गए पृष्ठों के लिए उपयोग होता है।</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>श्रेणियों, अनुवादों और चित्र फ़ाइलों के नामों के लिए उपयोग होता है।</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>मौजूदा फ़ोल्डर संरचना में छाँटते समय मौजूदा फ़ोल्डरों की तुलना करने और नए फ़ोल्डर सुझाने के लिए उपयोग होता है।</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>
