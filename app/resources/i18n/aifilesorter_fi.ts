@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Ota asetus käyttöön valitsemalla OK tai jätä se pois käytöstä valitsemalla Peruuta.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Sama kuin yhteydellä</translation>
+            <source>Custom</source>
+            <translation>Mukautettu</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3900,6 +3900,14 @@ Päivitä jatkaaksesi. Jos päätät lopettaa, sovellus sulkeutuu.</translation>
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Koskee lajittelua, jossa on valittu ”Käytä olemassa olevaa kansiorakennetta”. Rajan ylittävät kansiot ohitetaan syvimmistä alkaen. Suuremmat arvot hidastavat jokaisen uuden tiedoston käsittelyä.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Kansioita pyyntöä kohti</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Koskee lajittelua, jossa on valittu ”Käytä olemassa olevaa kansiorakennetta”. Kuinka monta olemassa olevaa kansiota malli vertaa yhdessä pyynnössä. Suuremmat arvot tarkoittavat vähemmän pyyntöjä tiedostoa kohti mutta pidempiä kehotteita, vaativat mallin, jossa on riittävästi kontekstia, ja voivat heikentää valinnan tarkkuutta.</translation>
         </message>
     </context>
     <context>

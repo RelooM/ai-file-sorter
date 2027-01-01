@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Klicken Sie auf OK, um diese Einstellung zu aktivieren, oder auf Abbrechen, um sie deaktiviert zu lassen.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Wie Verbindung</translation>
+            <source>Custom</source>
+            <translation>Benutzerdefiniert</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3901,6 +3901,14 @@ Bitte aktualisieren Sie, um fortzufahren. Wenn Sie Beenden wählen, wird die Anw
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Gilt für die Sortierung mit „Vorhandene Ordnerstruktur verwenden“. Ordner über diesem Limit werden ignoriert, beginnend mit den am tiefsten liegenden. Höhere Werte machen die Verarbeitung jeder neuen Datei langsamer.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Ordner pro Anfrage</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Gilt für die Sortierung mit „Vorhandene Ordnerstruktur verwenden“. Wie viele vorhandene Ordner das Modell in einer Anfrage vergleicht. Höhere Werte bedeuten weniger Anfragen pro Datei, aber längere Prompts, benötigen ein Modell mit ausreichend Kontext und können die Auswahl ungenauer machen.</translation>
         </message>
     </context>
     <context>

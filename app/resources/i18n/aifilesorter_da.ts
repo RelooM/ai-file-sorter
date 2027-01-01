@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Klik på OK for at aktivere indstillingen eller Annuller for at lade den være deaktiveret.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Samme som forbindelsen</translation>
+            <source>Custom</source>
+            <translation>Brugerdefineret</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3900,6 +3900,14 @@ Opdater venligst for at fortsætte. Hvis du vælger at afslutte, lukkes applikat
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Gælder sortering med »Brug eksisterende mappestruktur«. Mapper ud over denne grænse ignoreres, begyndende med de dybeste. Højere værdier gør hver ny fil langsommere at behandle.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Mapper pr. forespørgsel</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Gælder sortering med »Brug eksisterende mappestruktur«. Hvor mange eksisterende mapper modellen sammenligner i én forespørgsel. Højere værdier giver færre forespørgsler pr. fil, men længere prompter, kræver en model med nok kontekst og kan gøre valget mindre præcist.</translation>
         </message>
     </context>
     <context>

@@ -4,6 +4,7 @@
 #include "ContentAnalysisUnavailable.hpp"
 #include "DocumentXmlTextExtractor.hpp"
 #include "DocumentSummaryService.hpp"
+#include "ImageFilenamePolicy.hpp"
 #include "Logger.hpp"
 
 #include "ILLMClient.hpp"
@@ -515,7 +516,20 @@ DocumentAnalysisResult DocumentTextAnalyzer::analyze(const std::filesystem::path
     result.used_extractive_fallback = analysis.used_extractive_fallback;
     check_stopped();
 
-    std::string sanitized = sanitize_filename(filename, settings_.max_filename_words, settings_.max_filename_length);
+    std::string sanitized;
+    if (settings_.filename_language != CategoryLanguage::English) {
+        // Only the model's filename field was asked for in this language; the fallbacks below are not.
+        sanitized = ImageFilenamePolicy::sanitize_localized_filename(filename, settings_.max_filename_words,
+                                                                     document_path);
+        if (!sanitized.empty()) result.name_language = categoryLanguageDisplay(settings_.filename_language);
+    }
+    if (sanitized.empty()) {
+        sanitized = sanitize_filename(filename, settings_.max_filename_words, settings_.max_filename_length);
+    }
+    if (settings_.filename_language != CategoryLanguage::English &&
+        ImageFilenamePolicy::is_reserved_device_name(sanitized)) {
+        sanitized.clear(); // Rejected above; the English rules must not bring it back.
+    }
     if (sanitized.empty()) {
         sanitized = sanitize_filename(summary, settings_.max_filename_words, settings_.max_filename_length);
     }
@@ -675,9 +689,16 @@ std::string DocumentTextAnalyzer::build_prompt(const std::string& excerpt,
                     : "Summarize the document excerpt below in at most 120 words. ");
     oss << "Then propose a short descriptive filename (max " << settings_.max_filename_words
         << " words). "
-        << "Use concise descriptive words that identify the document's subject. "
-        << "Use English descriptive words regardless of the document's language. "
-        << "Preserve proper nouns and identifiers without translating them. "
+        << "Use concise descriptive words that identify the document's subject. ";
+    if (settings_.filename_language == CategoryLanguage::English) {
+        oss << "Use English descriptive words regardless of the document's language. ";
+    } else {
+        oss << "Write the descriptive words of the filename in "
+            << categoryLanguageDisplay(settings_.filename_language)
+            << ", regardless of the document's language, and keep that language's own letters and accents. "
+               "This applies only to the filename. ";
+    }
+    oss << "Preserve proper nouns and identifiers without translating them. "
         << "Use underscores between words, avoid generic words like 'document', 'file', or extensions. "
         << "Return JSON only in the format: {\"summary\":\"...\",\"filename\":\"...\"}.\n\n";
     oss << "Document filename: " << file_name << "\n";

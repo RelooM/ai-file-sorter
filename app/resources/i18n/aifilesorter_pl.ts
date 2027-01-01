@@ -666,8 +666,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
             <translation>Gdy to połączenie jest wybrane do analizy obrazów, zeskanowane obrazy zostaną wysłane do skonfigurowanego serwera API w celu przetworzenia.\n\nKliknij OK, aby włączyć to ustawienie, lub Anuluj, aby pozostawić je wyłączone.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Jak w połączeniu</translation>
+            <source>Custom</source>
+            <translation>Niestandardowy</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3900,6 +3900,14 @@ Zaktualizuj, aby kontynuować. Jeśli wybierzesz zakończenie, aplikacja zostani
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Dotyczy sortowania z opcją „Użyj istniejącej struktury folderów”. Foldery powyżej tego limitu są pomijane, począwszy od najgłębszych. Wyższe wartości spowalniają przetwarzanie każdego nowego pliku.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Foldery na żądanie</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Dotyczy sortowania z opcją „Użyj istniejącej struktury folderów”. Ile istniejących folderów model porównuje w jednym żądaniu. Wyższe wartości oznaczają mniej żądań na plik, ale dłuższe prompty, wymagają modelu z wystarczającym kontekstem i mogą obniżyć trafność wyboru.</translation>
         </message>
     </context>
     <context>

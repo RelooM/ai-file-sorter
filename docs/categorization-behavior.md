@@ -59,7 +59,8 @@ off by default. An existing saved sorting-mode choice is preserved, including
 - Freely generated category labels are chosen canonically in English first;
   explicit whitelist labels retain the user's language and spelling.
 - The UI then shows category labels in the selected category language.
-- Suggested filenames for supported rename flows are localized the same way.
+- Suggested filenames for supported rename flows are in the category language
+  too; see [Filename language](#filename-language).
 - Translation preserves proper names, acronyms and identifiers and does not
   change the category's meaning or level of detail.
 - With **Use existing folder structure** and new folders allowed, a non-English
@@ -82,6 +83,26 @@ limit and filename extension preserved. Names are not restricted to nouns only.
 Completion requests follow the response format of their task; filename
 translation requests plain text, while document analysis requests JSON. A legacy
 JSON filename wrapper is unwrapped without adding its keys to the filename.
+
+### Filename language
+
+- Document analysis and API vision connections ask the model for the filename
+  directly in a non-English category language. Only the model's filename field
+  counts as written in that language; the language of a reply is not detected.
+- Local picture models, audio/video tags and fallback names are named in English
+  first and then translated. A reply that is only a reserved Windows device name,
+  such as `con` or `nul`, is not used as a direct filename.
+- The language of a saved name is recorded with it. Names in the current language
+  and names typed during review are not translated. A name recorded in another
+  language, or saved without a record (as by earlier versions, typed names
+  included), is translated into a non-English category language. A failed
+  translation is tried again on a later run.
+- A translation shown in the review is saved with its language, also for
+  rename-only files without a category.
+- Switching to English keeps saved names; only a name known to be in another
+  language is translated back.
+- Category names stay English-canonical and descriptions are unchanged. With
+  English as the category language, naming requests are unchanged.
 
 ## Document evidence and context budgets
 
@@ -108,8 +129,8 @@ When a scan is tried again depends on why it failed:
 - **Page refused or no readable text**: the server rejected the request (any other
   HTTP 4xx), the reply was used up by thinking or empty, or the pages had no
   readable text. It is tried again only after the visual model's URL, model, API
-  key, level for reading content (**Thinking: read content**, or **Thinking
-  level** while that is **Same as connection**) or **Thinking budget** changes.
+  key, level for reading content (**Thinking level**, or **Thinking: read
+  content** while that is **Custom**) or **Thinking budget** changes.
   Changes made only on the server are not noticed; clear the categorization cache
   to try again.
 - **Text model refused the pages' text**: the text model rejected the request (any

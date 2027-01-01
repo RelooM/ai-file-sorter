@@ -1560,6 +1560,7 @@ DatabaseManager::ResolvedCategory CategorizationService::route_semantic_category
     }
     routing_options.word_limits = {settings.get_folder_words(), settings.get_subfolder_words()};
     routing_options.word_language = language;
+    routing_options.folders_per_request = settings.get_folders_per_request();
 
     try {
         selection = FolderTreeLLMRouter::select(planning_catalog, allow_new,

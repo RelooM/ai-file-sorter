@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Cliquez sur OK pour activer ce paramètre ou sur Annuler pour le laisser désactivé.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Comme la connexion</translation>
+            <source>Custom</source>
+            <translation>Personnalisé</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3902,6 +3902,14 @@ Veuillez mettre à jour pour continuer. Si vous choisissez de quitter, l'applica
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>S’applique au tri « Utiliser une structure de dossiers existante ». Les dossiers au-delà de cette limite sont ignorés, en commençant par les plus profonds. Des valeurs plus élevées ralentissent le traitement de chaque nouveau fichier.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Dossiers par requête</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>S’applique au tri « Utiliser une structure de dossiers existante ». Nombre de dossiers existants que le modèle compare en une requête. Des valeurs plus élevées réduisent le nombre de requêtes par fichier, mais allongent les invites, exigent un modèle avec assez de contexte et peuvent rendre le choix moins précis.</translation>
         </message>
     </context>
     <context>

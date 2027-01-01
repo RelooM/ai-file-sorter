@@ -555,6 +555,7 @@ void Settings::load_basic_settings(const std::function<bool(const char*, bool)>&
     set_folder_words(load_int("FolderWords", kNoFolderWordLimit, kNoFolderWordLimit));
     set_subfolder_words(load_int("SubfolderWords", kNoFolderWordLimit, kNoFolderWordLimit));
     set_max_scanned_folders(load_int("MaxScannedFolders", kDefaultScannedFolders, kMinimumScannedFolders));
+    set_folders_per_request(load_int("FoldersPerRequest", kDefaultFoldersPerRequest, kMinimumFoldersPerRequest));
     add_image_date_place_to_filename = load_bool("AddImageDatePlaceToFilename", false);
     add_audio_video_metadata_to_filename = load_bool("AddAudioVideoMetadataToFilename", true);
     add_image_date_to_category = load_bool("AddImageDateToCategory", false);
@@ -680,10 +681,26 @@ void Settings::load_custom_api_settings()
             const bool known = level == "none" || level == "low" || level == "medium" || level == "high";
             return known ? level : std::string();
         };
-        entry.thinking_level = load_thinking_level("ThinkingLevel");
+        entry.thinking_level = config.getValue(section, "ThinkingLevel", "") == "custom"
+            ? "custom" : load_thinking_level("ThinkingLevel");
         entry.thinking_level_read_content = load_thinking_level("ThinkingLevelReadContent");
         entry.thinking_level_name = load_thinking_level("ThinkingLevelName");
         entry.thinking_level_choose_folder = load_thinking_level("ThinkingLevelChooseFolder");
+        const auto groups_set = config.getValue(section, "ThinkingGroupsSet", "");
+        entry.thinking_groups_set = groups_set == "true";
+        // Without that key, group levels were overrides of a general level; keep their effect as Custom.
+        const auto groups = {&entry.thinking_level_read_content, &entry.thinking_level_name,
+                             &entry.thinking_level_choose_folder};
+        if (groups_set.empty() && entry.thinking_level != "custom" &&
+            std::any_of(groups.begin(), groups.end(), [](const std::string* level) { return !level->empty(); })) {
+            for (std::string* level : groups) {
+                if (level->empty()) {
+                    *level = entry.thinking_level;
+                }
+            }
+            entry.thinking_level = "custom";
+            entry.thinking_groups_set = true;
+        }
         entry.name = trim_copy(entry.name);
         entry.description = trim_copy(entry.description);
         entry.base_url = trim_copy(entry.base_url);
@@ -743,6 +760,7 @@ void Settings::save_core_settings()
     config.setValue(settings_section, "FolderWords", std::to_string(folder_words));
     config.setValue(settings_section, "SubfolderWords", std::to_string(subfolder_words));
     config.setValue(settings_section, "MaxScannedFolders", std::to_string(max_scanned_folders));
+    config.setValue(settings_section, "FoldersPerRequest", std::to_string(folders_per_request));
     set_bool_setting(config, settings_section, "AddImageDatePlaceToFilename", add_image_date_place_to_filename);
     set_bool_setting(config, settings_section, "AddAudioVideoMetadataToFilename", add_audio_video_metadata_to_filename);
     set_bool_setting(config, settings_section, "AddImageDateToCategory", add_image_date_to_category);
@@ -855,6 +873,8 @@ void Settings::save_custom_api_endpoints()
         config.setValue(section, "ThinkingLevelReadContent", entry.thinking_level_read_content);
         config.setValue(section, "ThinkingLevelName", entry.thinking_level_name);
         config.setValue(section, "ThinkingLevelChooseFolder", entry.thinking_level_choose_folder);
+        config.setValue(section, "ThinkingGroupsSet",
+                        to_bool_string(entry.thinking_groups_set || entry.thinking_level == "custom"));
     }
     config.setValue(api_section, "CustomApiIds", join_list(ids));
 }
@@ -957,6 +977,16 @@ int Settings::get_subfolder_words() const
 void Settings::set_subfolder_words(int words)
 {
     subfolder_words = clamp_folder_words(words);
+}
+
+int Settings::get_folders_per_request() const
+{
+    return folders_per_request;
+}
+
+void Settings::set_folders_per_request(int folders)
+{
+    folders_per_request = clamp_folders_per_request(folders);
 }
 
 int Settings::get_max_scanned_folders() const

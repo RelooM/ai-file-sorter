@@ -20,6 +20,7 @@ constexpr int kDialogWidth = 650;
 constexpr int kDialogHeight = 640;
 constexpr int kMinimumDialogWidth = 440;
 constexpr int kScanLimitStep = 500;
+constexpr int kPerRequestStep = 64;
 
 QSlider* make_word_slider(QWidget* parent, const QString& name, int value, int minimum, int maximum)
 {
@@ -108,6 +109,14 @@ SortingRulesDialog::SortingRulesDialog(Settings& settings, QWidget* parent)
     scan_limit_spin_->setValue(settings.get_max_scanned_folders());
     scan_limit_label_->setBuddy(scan_limit_spin_);
     scan_form->addRow(scan_limit_label_, scan_limit_spin_);
+    per_request_label_ = new QLabel(content);
+    per_request_spin_ = new QSpinBox(content);
+    per_request_spin_->setObjectName(QStringLiteral("foldersPerRequestSpinBox"));
+    per_request_spin_->setRange(kMinimumFoldersPerRequest, kMaximumFoldersPerRequest);
+    per_request_spin_->setSingleStep(kPerRequestStep);
+    per_request_spin_->setValue(settings.get_folders_per_request());
+    per_request_label_->setBuddy(per_request_spin_);
+    scan_form->addRow(per_request_label_, per_request_spin_);
     content_layout->addLayout(scan_form);
     content_layout->addStretch();
     scroll->setWidget(content);
@@ -136,6 +145,9 @@ SortingRulesDialog::SortingRulesDialog(Settings& settings, QWidget* parent)
     connect(scan_limit_spin_, &QSpinBox::valueChanged, this, [&settings](int folders) {
         settings.set_max_scanned_folders(folders);
     });
+    connect(per_request_spin_, &QSpinBox::valueChanged, this, [&settings](int folders) {
+        settings.set_folders_per_request(folders);
+    });
     retranslate();
 }
 
@@ -159,11 +171,13 @@ void SortingRulesDialog::showEvent(QShowEvent* event)
     const QSignalBlocker folder_blocker(folder_slider_);
     const QSignalBlocker subfolder_blocker(subfolder_slider_);
     const QSignalBlocker scan_limit_blocker(scan_limit_spin_);
+    const QSignalBlocker per_request_blocker(per_request_spin_);
     image_slider_->setValue(settings_.get_image_filename_words());
     document_slider_->setValue(settings_.get_document_filename_words());
     folder_slider_->setValue(settings_.get_folder_words());
     subfolder_slider_->setValue(settings_.get_subfolder_words());
     scan_limit_spin_->setValue(settings_.get_max_scanned_folders());
+    per_request_spin_->setValue(settings_.get_folders_per_request());
     retranslate();
     QDialog::showEvent(event);
 }
@@ -197,4 +211,6 @@ void SortingRulesDialog::retranslate()
     subfolder_slider_->setAccessibleName(tr("Subfolder name word limit"));
     scan_limit_label_->setText(tr("Maximum folders to read"));
     scan_limit_spin_->setToolTip(tr("Applies to \"Use existing folder structure\" sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower."));
+    per_request_label_->setText(tr("Folders per request"));
+    per_request_spin_->setToolTip(tr("Applies to \"Use existing folder structure\" sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate."));
 }

@@ -94,6 +94,7 @@ bool indicates_token_limit(const std::string& code, std::string message)
                    [](unsigned char ch) { return static_cast<char>(TextEncoding::ascii_lower(ch)); });
     return code == "context_length_exceeded" || code == "input_too_long" ||
         message.find("maximum context length") != std::string::npos ||
+        message.find("exceeds the available context size") != std::string::npos ||
         (message.find("input token count") != std::string::npos && message.find("exceed") != std::string::npos);
 }
 
@@ -101,8 +102,13 @@ bool is_input_budget_error(long http_code, const std::optional<Json::Value>& roo
 {
     if (http_code == 413) return true;
     if (http_code != 400) return false;
-    const auto code = root && (*root)["error"].isObject()
-        ? string_field((*root)["error"], "code") : std::string();
+    std::string code;
+    if (root && (*root)["error"].isObject()) {
+        const auto& error = (*root)["error"];
+        // llama.cpp servers name the overflow in "type"; their "code" is the numeric HTTP status.
+        if (string_field(error, "type") == "exceed_context_size_error") return true;
+        code = string_field(error, "code");
+    }
     return indicates_token_limit(code, message);
 }
 

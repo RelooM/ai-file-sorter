@@ -371,7 +371,7 @@ TEST_CASE("Custom API dialog keeps the thinking level and greys out the budget w
     auto* budget = editor.findChild<QSpinBox*>(QStringLiteral("apiThinkingBudget"));
     REQUIRE(level);
     REQUIRE(budget);
-    REQUIRE(level->count() == 5);
+    REQUIRE(level->count() == 6);
     CHECK(level->currentText() == QStringLiteral("Off"));
     CHECK_FALSE(budget->isEnabled());
     CHECK(budget->value() == 2048);
@@ -382,7 +382,9 @@ TEST_CASE("Custom API dialog keeps the thinking level and greys out the budget w
         {QStringLiteral("Default"), ""}, {QStringLiteral("Off"), "none"},
         {QStringLiteral("Low"), "low"}, {QStringLiteral("Medium"), "medium"},
         {QStringLiteral("High"), "high"}};
-    for (int i = 0; i < level->count(); ++i) {
+    CHECK(level->itemText(5) == QStringLiteral("Custom"));
+    CHECK(level->itemData(5).toString() == QStringLiteral("custom"));
+    for (int i = 0; i < static_cast<int>(choices.size()); ++i) {
         level->setCurrentIndex(i);
         INFO(choices[i].second);
         CHECK(level->currentText() == choices[i].first);
@@ -400,11 +402,13 @@ TEST_CASE("Custom API text requests carry the thinking level", "[thinking-level]
 {
     CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "test-model"};
     endpoint.thinking_budget_tokens = 2048;
-    const std::string level = GENERATE("", "none", "low", "medium", "high");
+    const std::string level = GENERATE("", "none", "low", "medium", "high", "custom");
     INFO(level);
     endpoint.thinking_level = level;
     LLMClient client(endpoint);
     const bool off = level == "none";
+    // "custom" stands for the group levels, here all Default, and is never sent.
+    const std::string sent = level == "custom" ? std::string() : level;
     const auto parse = [](const std::string& payload) {
         return QJsonDocument::fromJson(QByteArray::fromStdString(payload)).object();
     };
@@ -416,13 +420,13 @@ TEST_CASE("Custom API text requests carry the thinking level", "[thinking-level]
     CHECK_FALSE(categorize.contains("max_tokens"));
     for (const auto& request : {capped, uncapped, categorize}) {
         CHECK(request.value("model").toString() == QStringLiteral("test-model"));
-        CHECK(request.contains("reasoning_effort") == !level.empty());
-        CHECK(request.value("reasoning_effort").toString() == QString::fromStdString(level));
+        CHECK(request.contains("reasoning_effort") == !sent.empty());
+        CHECK(request.value("reasoning_effort").toString() == QString::fromStdString(sent));
         CHECK(request.contains("reasoning_budget_tokens") == !off);
     }
 }
 
-TEST_CASE("Custom API thinking overrides persist and can be reset to the connection level", "[thinking-level]")
+TEST_CASE("Custom API group thinking levels persist and survive a general level", "[thinking-level]")
 {
     TempDir config_dir;
     EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
@@ -433,7 +437,7 @@ TEST_CASE("Custom API thinking overrides persist and can be reset to the connect
     endpoint.name = "Thinking server";
     endpoint.base_url = "http://localhost:1234/v1";
     endpoint.model = "thinking-model";
-    endpoint.thinking_level = "low";
+    endpoint.thinking_level = "custom";
     // Different values per group, so that mixed-up keys cannot pass.
     const auto [read_content, name, choose_folder] = GENERATE(table<std::string, std::string, std::string>({
         {"none", "low", "medium"}, {"low", "medium", "high"}, {"medium", "high", "none"}, {"high", "none", "low"}}));
@@ -446,28 +450,32 @@ TEST_CASE("Custom API thinking overrides persist and can be reset to the connect
     Settings reloaded;
     reloaded.load();
     auto loaded = reloaded.find_custom_api_endpoint(endpoint.id);
-    CHECK(loaded.thinking_level == "low");
+    CHECK(loaded.thinking_level == "custom");
     CHECK(loaded.thinking_level_read_content == read_content);
     CHECK(loaded.thinking_level_name == name);
     CHECK(loaded.thinking_level_choose_folder == choose_folder);
 
-    loaded.thinking_level_read_content.clear();
-    loaded.thinking_level_name.clear();
-    loaded.thinking_level_choose_folder.clear();
+    // Under a general level the group levels are ignored, yet remembered and not mistaken for old overrides.
+    const std::string general = GENERATE("", "high");
+    loaded.thinking_level = general;
     reloaded.upsert_custom_api_endpoint(loaded);
     REQUIRE(reloaded.save());
 
-    Settings cleared;
-    cleared.load();
-    const auto result = cleared.find_custom_api_endpoint(endpoint.id);
-    REQUIRE(result.id == endpoint.id);
-    CHECK(result.thinking_level == "low");
-    CHECK(result.thinking_level_read_content.empty());
-    CHECK(result.thinking_level_name.empty());
-    CHECK(result.thinking_level_choose_folder.empty());
+    for (int reload = 0; reload < 2; ++reload) {
+        Settings again;
+        again.load();
+        const auto result = again.find_custom_api_endpoint(endpoint.id);
+        REQUIRE(result.id == endpoint.id);
+        CHECK(result.thinking_level == general);
+        CHECK(result.thinking_groups_set);
+        CHECK(result.thinking_level_read_content == read_content);
+        CHECK(result.thinking_level_name == name);
+        CHECK(result.thinking_level_choose_folder == choose_folder);
+        REQUIRE(again.save());
+    }
 }
 
-TEST_CASE("Missing and unknown stored thinking overrides follow the connection", "[thinking-level]")
+TEST_CASE("Missing and unknown stored group thinking levels load as Default", "[thinking-level]")
 {
     TempDir config_dir;
     EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
@@ -477,7 +485,7 @@ TEST_CASE("Missing and unknown stored thinking overrides follow the connection",
     std::ofstream(path) << "[CustomApis]\nCustomApiIds=legacy,unknown\n"
         "[CustomApi_legacy]\nName=Legacy\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\nThinkingLevel=low\n"
         "[CustomApi_unknown]\nName=Unknown\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\nThinkingLevel=low\n"
-        "ThinkingLevelReadContent=maximum\nThinkingLevelName=Low\nThinkingLevelChooseFolder=default\n";
+        "ThinkingLevelReadContent=maximum\nThinkingLevelName=Low\nThinkingLevelChooseFolder=custom\n";
     settings.load();
 
     for (const std::string id : {"legacy", "unknown"}) {
@@ -485,44 +493,140 @@ TEST_CASE("Missing and unknown stored thinking overrides follow the connection",
         const auto endpoint = settings.find_custom_api_endpoint(id);
         REQUIRE(endpoint.id == id);
         CHECK(endpoint.thinking_level == "low");
+        CHECK_FALSE(endpoint.thinking_groups_set);
         CHECK(endpoint.thinking_level_read_content.empty());
         CHECK(endpoint.thinking_level_name.empty());
         CHECK(endpoint.thinking_level_choose_folder.empty());
     }
 }
 
-TEST_CASE("Custom API dialog keeps the thinking override of each request group", "[thinking-level]")
+TEST_CASE("Stored thinking overrides of a general level load as Custom", "[thinking-level]")
+{
+    TempDir config_dir;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config_dir.path().string());
+    Settings settings;
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path) << "[CustomApis]\nCustomApiIds=level,default\n"
+        "[CustomApi_level]\nName=Level\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\nThinkingLevel=low\n"
+        "ThinkingLevelReadContent=none\nThinkingLevelName=\nThinkingLevelChooseFolder=high\n"
+        "[CustomApi_default]\nName=Default\nBaseUrl=http://127.0.0.1:1/v1\nModel=m\nThinkingLevel=\n"
+        "ThinkingLevelName=medium\n";
+    settings.load();
+
+    const auto check = [](const Settings& loaded) {
+        const auto level = loaded.find_custom_api_endpoint("level");
+        CHECK(level.thinking_level == "custom");
+        CHECK(level.thinking_level_read_content == "none");
+        CHECK(level.thinking_level_name == "low");
+        CHECK(level.thinking_level_choose_folder == "high");
+        const auto defaulted = loaded.find_custom_api_endpoint("default");
+        CHECK(defaulted.thinking_level == "custom");
+        CHECK(defaulted.thinking_level_read_content.empty());
+        CHECK(defaulted.thinking_level_name == "medium");
+        CHECK(defaulted.thinking_level_choose_folder.empty());
+    };
+    check(settings);
+    REQUIRE(settings.save());
+    Settings reloaded;
+    reloaded.load();
+    check(reloaded);
+}
+
+TEST_CASE("Custom API dialog unlocks the group thinking levels only for Custom", "[thinking-level]")
 {
     QtAppContext qt;
-    const CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model",
-                                     false, 2048, 300, "low", "none", "medium", "high"};
-    CustomApiDialog editor(nullptr, endpoint);
-    CHECK(editor.result().thinking_level == "low");
-    CHECK(editor.result().thinking_level_read_content == "none");
-    CHECK(editor.result().thinking_level_name == "medium");
-    CHECK(editor.result().thinking_level_choose_folder == "high");
-
-    const std::vector<std::pair<QString, std::string>> choices{
-        {QStringLiteral("Same as connection"), ""}, {QStringLiteral("Off"), "none"},
-        {QStringLiteral("Low"), "low"}, {QStringLiteral("Medium"), "medium"},
-        {QStringLiteral("High"), "high"}};
     const std::vector<std::pair<QString, std::string CustomApiEndpoint::*>> combos{
         {QStringLiteral("apiThinkingReadContent"), &CustomApiEndpoint::thinking_level_read_content},
         {QStringLiteral("apiThinkingName"), &CustomApiEndpoint::thinking_level_name},
         {QStringLiteral("apiThinkingChooseFolder"), &CustomApiEndpoint::thinking_level_choose_folder}};
-    CustomApiDialog fresh;
+    const std::vector<std::pair<QString, std::string>> choices{
+        {QStringLiteral("Default"), ""}, {QStringLiteral("Off"), "none"},
+        {QStringLiteral("Low"), "low"}, {QStringLiteral("Medium"), "medium"},
+        {QStringLiteral("High"), "high"}};
+    CustomApiDialog editor;
+    auto* level = editor.findChild<QComboBox*>(QStringLiteral("apiThinkingLevel"));
+    REQUIRE(level);
+    const auto select = [](QComboBox* combo, const char* data) {
+        combo->setCurrentIndex(combo->findData(QString::fromLatin1(data)));
+    };
+    std::vector<QComboBox*> groups;
     for (const auto& [object_name, member] : combos) {
         INFO(object_name.toStdString());
         auto* combo = editor.findChild<QComboBox*>(object_name);
         REQUIRE(combo);
         REQUIRE(combo->count() == 5);
-        CHECK(combo->itemData(0).toString().isEmpty());
         for (int i = 0; i < combo->count(); ++i) {
-            combo->setCurrentIndex(i);
-            CHECK(combo->currentText() == choices[i].first);
-            CHECK(editor.result().*member == choices[i].second);
+            CHECK(combo->itemText(i) == choices[i].first);
+            CHECK(combo->itemData(i).toString().toStdString() == choices[i].second);
         }
-        CHECK((fresh.result().*member).empty());
+        CHECK_FALSE(combo->isEnabled());
+        groups.push_back(combo);
+    }
+
+    // A general level is shown by the locked group boxes and leaves the group levels unset.
+    for (const char* general : {"none", "high", "", "medium"}) {
+        INFO(general);
+        select(level, general);
+        for (std::size_t i = 0; i < groups.size(); ++i) {
+            CHECK_FALSE(groups[i]->isEnabled());
+            CHECK(groups[i]->currentData().toString() == QString::fromLatin1(general));
+            CHECK((editor.result().*combos[i].second).empty());
+        }
+        CHECK_FALSE(editor.result().thinking_groups_set);
+    }
+
+    // The first Custom starts with the general level selected before.
+    select(level, "custom");
+    CHECK(editor.result().thinking_level == "custom");
+    CHECK(editor.result().thinking_groups_set);
+    for (std::size_t i = 0; i < groups.size(); ++i) {
+        CHECK(groups[i]->isEnabled());
+        CHECK(editor.result().*combos[i].second == "medium");
+    }
+    select(groups[0], "none");
+    select(groups[1], "");
+    select(groups[2], "high");
+
+    select(level, "low");
+    for (auto* combo : groups) {
+        CHECK_FALSE(combo->isEnabled());
+        CHECK(combo->currentData().toString() == QStringLiteral("low"));
+    }
+    CHECK(editor.result().thinking_level == "low");
+    CHECK(editor.result().thinking_level_read_content == "none");
+    CHECK(editor.result().thinking_level_name.empty());
+    CHECK(editor.result().thinking_level_choose_folder == "high");
+
+    // Reopening the saved connection and returning to Custom restores the group levels.
+    auto saved = editor.result();
+    CustomApiDialog reopened(nullptr, saved);
+    auto* reopened_level = reopened.findChild<QComboBox*>(QStringLiteral("apiThinkingLevel"));
+    select(reopened_level, "custom");
+    CHECK(reopened.result().thinking_level_read_content == "none");
+    CHECK(reopened.result().thinking_level_name.empty());
+    CHECK(reopened.result().thinking_level_choose_folder == "high");
+    CHECK(reopened.findChild<QComboBox*>(QStringLiteral("apiThinkingChooseFolder"))->currentData().toString() ==
+          QStringLiteral("high"));
+
+    saved.thinking_level = "custom";
+    CustomApiDialog custom(nullptr, saved);
+    CHECK(custom.result().thinking_level == "custom");
+    for (const auto& [object_name, member] : combos) {
+        auto* combo = custom.findChild<QComboBox*>(object_name);
+        CHECK(combo->isEnabled());
+        CHECK(combo->currentData().toString().toStdString() == saved.*member);
+        CHECK(custom.result().*member == saved.*member);
+    }
+
+    // Default chosen in Custom is remembered and not replaced by the general level.
+    CustomApiEndpoint all_default{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model"};
+    all_default.thinking_level = "high";
+    all_default.thinking_groups_set = true;
+    CustomApiDialog defaults(nullptr, all_default);
+    select(defaults.findChild<QComboBox*>(QStringLiteral("apiThinkingLevel")), "custom");
+    for (const auto& [object_name, member] : combos) {
+        CHECK((defaults.result().*member).empty());
     }
 }
 
@@ -533,7 +637,7 @@ TEST_CASE("Custom API dialog greys out the budget only when every request group 
         return editor.findChild<QSpinBox*>(QStringLiteral("apiThinkingBudget"));
     };
     CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model",
-                               false, 2048, 300, "none"};
+                               false, 2048, 300, "custom", "none", "none", "none"};
     CustomApiDialog off(nullptr, endpoint);
     REQUIRE(find_budget(off));
     CHECK_FALSE(find_budget(off)->isEnabled());
@@ -545,7 +649,7 @@ TEST_CASE("Custom API dialog greys out the budget only when every request group 
         REQUIRE(combo);
         combo->setCurrentIndex(combo->findData(QStringLiteral("low")));
         CHECK(find_budget(off)->isEnabled());
-        combo->setCurrentIndex(0);
+        combo->setCurrentIndex(combo->findData(QStringLiteral("none")));
         CHECK_FALSE(find_budget(off)->isEnabled());
     }
     CHECK(find_budget(off)->value() == 2048);
@@ -554,37 +658,35 @@ TEST_CASE("Custom API dialog greys out the budget only when every request group 
     CustomApiDialog one_group_on(nullptr, endpoint);
     CHECK(find_budget(one_group_on)->isEnabled());
 
-    endpoint.thinking_level = "low";
-    endpoint.thinking_level_read_content = "none";
-    endpoint.thinking_level_name = "none";
-    endpoint.thinking_level_choose_folder = "none";
-    CustomApiDialog every_group_off(nullptr, endpoint);
-    CHECK_FALSE(find_budget(every_group_off)->isEnabled());
-    CHECK(every_group_off.result().thinking_budget_tokens == 2048);
+    // A general Off overrides the remembered group levels.
+    endpoint.thinking_level = "none";
+    CustomApiDialog general_off(nullptr, endpoint);
+    CHECK_FALSE(find_budget(general_off)->isEnabled());
+    CHECK(general_off.result().thinking_budget_tokens == 2048);
 }
 
-TEST_CASE("A thinking override replaces only the level of its request group", "[thinking-level]")
+TEST_CASE("Group thinking levels apply only while the connection is Custom", "[thinking-level]")
 {
     CustomApiEndpoint endpoint{"id", "My server", "", "http://127.0.0.1:1234/v1", "", "model"};
-    endpoint.thinking_level = "low";
     endpoint.thinking_budget_tokens = 2048;
-
-    for (const auto group : {ThinkingGroup::ReadContent, ThinkingGroup::Name, ThinkingGroup::ChooseFolder}) {
-        CHECK(thinking_for(endpoint, group).level == "low");
-        CHECK(thinking_for(endpoint, group).budget_tokens == 2048);
-    }
-
     endpoint.thinking_level_read_content = "none";
     endpoint.thinking_level_choose_folder = "high";
+    const auto groups = {ThinkingGroup::ReadContent, ThinkingGroup::Name, ThinkingGroup::ChooseFolder};
+
+    for (const std::string general : {"", "none", "low"}) {
+        INFO(general);
+        endpoint.thinking_level = general;
+        for (const auto group : groups) {
+            CHECK(thinking_for(endpoint, group).level == general);
+            CHECK(thinking_for(endpoint, group).budget_tokens == (general == "none" ? 0 : 2048));
+        }
+    }
+
+    endpoint.thinking_level = "custom";
     CHECK(thinking_for(endpoint, ThinkingGroup::ReadContent).level == "none");
     CHECK(thinking_for(endpoint, ThinkingGroup::ReadContent).budget_tokens == 0);
-    CHECK(thinking_for(endpoint, ThinkingGroup::Name).level == "low");
+    CHECK(thinking_for(endpoint, ThinkingGroup::Name).level.empty());
     CHECK(thinking_for(endpoint, ThinkingGroup::Name).budget_tokens == 2048);
     CHECK(thinking_for(endpoint, ThinkingGroup::ChooseFolder).level == "high");
-    CHECK(thinking_for(endpoint, ThinkingGroup::ChooseFolder).budget_tokens == 2048);
-
-    // The connection's budget applies to a group that thinks although the connection is Off.
-    endpoint.thinking_level = "none";
-    CHECK(thinking_for(endpoint, ThinkingGroup::Name).budget_tokens == 0);
     CHECK(thinking_for(endpoint, ThinkingGroup::ChooseFolder).budget_tokens == 2048);
 }

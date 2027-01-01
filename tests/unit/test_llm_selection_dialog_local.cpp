@@ -465,6 +465,9 @@ TEST_CASE("LLM selection dialog keeps the legacy LLaMa choice when the previous 
     QtAppContext qt;
     TempDir temp;
     EnvVarGuard home_guard("HOME", temp.path().string());
+    // Windows derives the model folder from these; without them the stub lands in the real one.
+    EnvVarGuard appdata_guard("APPDATA", temp.path().string());
+    EnvVarGuard localappdata_guard("LOCALAPPDATA", temp.path().string());
     EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", temp.path().string());
 
     write_gguf_file(Utils::make_default_path_to_file_from_download_url(kLegacyLlama3BQ4Url));

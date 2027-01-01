@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Suggested filenames for documents, and for pictures analyzed by an API vision connection, are now written directly in your category language instead of in English and then translated. Local picture models, audio/video tags and fallback names are still translated.
+- Fixed saved filename suggestions being translated again on every non-English run. Names saved by earlier versions, including ones you typed then, are translated one more time. Names you type from now on are never translated; other saved names are translated again only when you change the category language.
+- Choose how many existing folders are compared in one model request with **Folders per request** in **Sorting rules...** (16 to 20000, 128 by default, as before). Higher values mean fewer requests per file but need a model with enough context and may make the choice less accurate.
+- Fixed files staying unsorted when a llama.cpp server reported that a request did not fit its context: the folder list is now split and compared again, and an oversized request for a new folder is retried with fewer folders. Long document text that does not fit is now summarized in parts.
 - Fixed **Use existing folder structure** overlooking folders in large destinations: only the first 500 folders were read, branch by branch, so a fitting folder could be missed and a new one suggested. Up to 5000 folders are now read, level by level, so the deepest ones are left out first, and the analysis says when that happens. Change the limit with **Maximum folders to read** in **Sorting rules...** (100 to 20000). Large destinations now take more model requests per file.
 - Limit how many words new folder and subfolder names may have with **Maximum folder name words** in **Sorting rules...** (1 to 5 words, or **No limit**, the default). Existing folders, built-in main categories, names from your category lists and saved names stay unchanged, and numbers, words with digits and added dates do not count.
 - With **Use existing folder structure**, newly suggested subfolders are now named in your category language instead of English. Existing folders keep their names. English suggestions saved earlier are replaced the next time you sort in another language. Folders you typed by hand before this version count as English too, so they may be replaced once if your category language is not English.
@@ -9,7 +13,7 @@
 - Fixed saved categories being erased when a file's content was analyzed again and sorting it then failed or was stopped, or when only filenames were being suggested.
 - Use thinking models with custom API connections: set a **Thinking budget** and a **Request timeout** per connection, so answers are no longer crowded out by thinking or cut off while the model is still working. Both are off by default.
 - Choose a **Thinking level** (Default, Off, Low, Medium or High) per custom API connection, including turning thinking off.
-- Give reading content, naming and choosing folders their own thinking level on a custom API connection. Each follows the connection's **Thinking level** unless you change it.
+- Give reading content, naming and choosing folders their own thinking level on a custom API connection: choose **Custom** as its **Thinking level**. With any other level, the three fields are greyed out and that level applies to all requests.
 - Sort scanned PDFs that have no embedded text: with a vision-capable API connection selected as the visual model, their first 3 pages are sent to that server to be read. This happens even while picture analysis is turned off, if such a connection is still selected as the visual model. Scans that failed with **No extractable text** are tried again; names and categories you saved are kept, also after you change the text model and for files waiting for a new folder.
 
 ## [2.1.2] - 2026-12-07

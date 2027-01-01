@@ -1331,7 +1331,7 @@ TEST_CASE("HeadlessAnalysisCommand sends the name and choose folder thinking lev
     settings.set_use_whitelist(false);
     settings.set_llm_choice(LLMChoice::Remote_Custom);
     CustomApiEndpoint endpoint{"level-test", "Local thinking server", "", server.url(), "", "thinking-model"};
-    endpoint.thinking_level = "low";
+    endpoint.thinking_level = "custom";
     endpoint.thinking_level_name = "medium";
     endpoint.thinking_level_choose_folder = "high";
     settings.set_active_custom_api_id(settings.upsert_custom_api_endpoint(endpoint));

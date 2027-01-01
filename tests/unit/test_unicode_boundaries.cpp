@@ -3,6 +3,7 @@
 
 #include "CategorizationResponseParser.hpp"
 #include "CategoryLanguage.hpp"
+#include "ImageFilenamePolicy.hpp"
 #include "LocalLLMResponseSanitizer.hpp"
 #include "RemoteApiError.hpp"
 #include "ReviewNameValidator.hpp"
@@ -46,6 +47,66 @@ struct LocaleRestore {
     std::string previous{std::setlocale(LC_ALL, nullptr)};
     ~LocaleRestore() { std::setlocale(LC_ALL, previous.c_str()); }
 };
+}
+
+TEST_CASE("Localized filenames keep the words of every script", "[unicode-boundaries][filename-language]")
+{
+    const auto [reply, expected] = GENERATE(table<std::string, std::string>({
+        // Umlauts and sharp s, including a decomposed umlaut.
+        {"Pr\xc3\xbc" "fbericht f\xc3\xbcr Stra\xc3\x9f" "e", "pr\xc3\xbc" "fbericht_f\xc3\xbcr_stra\xc3\x9f" "e"},
+        {"U\xcc\x88" "bersicht", "\xc3\xbc" "bersicht"},
+        // French accents.
+        {"R\xc3\xa9sum\xc3\xa9 d\xc3\xa9taill\xc3\xa9", "r\xc3\xa9sum\xc3\xa9_d\xc3\xa9taill\xc3\xa9"},
+        // Cyrillic.
+        {"\xd0\x93\xd0\xbe\xd0\xb4\xd0\xbe\xd0\xb2\xd0\xbe\xd0\xb9 \xd0\x9e\xd1\x82\xd1\x87\xd0\xb5\xd1\x82",
+         "\xd0\xb3\xd0\xbe\xd0\xb4\xd0\xbe\xd0\xb2\xd0\xbe\xd0\xb9_\xd0\xbe\xd1\x82\xd1\x87\xd0\xb5\xd1\x82"},
+        // CJK.
+        {"\xe5\xb9\xb4\xe5\xba\xa6\xe6\x8a\xa5\xe5\x91\x8a \xe5\x90\x88\xe5\x90\x8c",
+         "\xe5\xb9\xb4\xe5\xba\xa6\xe6\x8a\xa5\xe5\x91\x8a_\xe5\x90\x88\xe5\x90\x8c"},
+        // Hindi vowel signs and virama stay inside their word.
+        {"\xe0\xa4\xb9\xe0\xa4\xbf\xe0\xa4\xa8\xe0\xa5\x8d\xe0\xa4\xa6\xe0\xa5\x80 \xe0\xa4\xb8\xe0\xa4\x82\xe0\xa4\x97\xe0\xa5\x80\xe0\xa4\xa4",
+         "\xe0\xa4\xb9\xe0\xa4\xbf\xe0\xa4\xa8\xe0\xa5\x8d\xe0\xa4\xa6\xe0\xa5\x80_\xe0\xa4\xb8\xe0\xa4\x82\xe0\xa4\x97\xe0\xa5\x80\xe0\xa4\xa4"},
+        // A letter outside the basic plane.
+        {"\xf0\xa0\x80\x8b report", "\xf0\xa0\x80\x8b_report"},
+        // A zero-width non-joiner does not split a word.
+        {"\xd9\x85\xdb\x8c\xe2\x80\x8c\xd8\xb4\xd9\x88\xd8\xaf", "\xd9\x85\xdb\x8c\xd8\xb4\xd9\x88\xd8\xaf"},
+        // English stopwords and repeats are ordinary words in other languages.
+        {"in an am in", "in_an_am_in"},
+        // The usual model wrapping is removed.
+        {"Filename: \"Rechnung M\xc3\xa4rz.PDF\"\nexplanation", "rechnung_m\xc3\xa4rz"},
+        {"!!! ???", ""}}));
+    CAPTURE(reply);
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(reply, 6, "scan.pdf") == expected);
+}
+
+TEST_CASE("Localized filenames respect the word and length limits", "[unicode-boundaries][filename-language]")
+{
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename("eins zwei drei vier", 3, "a.txt") == "eins_zwei_drei");
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename("eins", 0, "a.txt").empty());
+
+    const std::string word(20, 'a');
+    const std::string three = word + "_" + word + "_" + word;
+    // The fourth word would be cut in the middle, so it is dropped.
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(three + " " + word, 6, "a.txt") == three);
+    // A word that ends exactly at the limit is kept.
+    const std::string exact(11, 'b');
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(three + " " + exact + " more", 6, "a.txt") ==
+          three + "_" + exact);
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(std::string(80, 'c'), 6, "a.txt") == std::string(74, 'c'));
+    // No half of a surrogate pair is left behind.
+    const std::string odd(73, 'd');
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(odd + "\xf0\xa0\x80\x8b", 6, "a.txt") == odd);
+}
+
+TEST_CASE("Localized filenames reject names Windows reserves", "[unicode-boundaries][filename-language]")
+{
+    const auto reserved = GENERATE(std::string("con"), std::string("CON"), std::string("\"Aux\""), std::string("nul.txt"),
+                                   std::string("prn"), std::string("com1"), std::string("lpt9"),
+                                   std::string("com\xc2\xb9"));
+    CAPTURE(reserved);
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename(reserved, 3, "a.txt").empty());
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename("con man", 3, "a.txt") == "con_man");
+    CHECK(ImageFilenamePolicy::sanitize_localized_filename("Konto", 3, "a.txt") == "konto");
 }
 
 TEST_CASE("Translated taxonomy accepts wrapped JSON and collapsed pairs", "[unicode-boundaries]")

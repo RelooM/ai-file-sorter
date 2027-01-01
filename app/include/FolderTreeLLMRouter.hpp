@@ -18,6 +18,8 @@ struct FolderTreeRoutingOptions {
     FolderWordLimits word_limits{};
     /** @brief Language of NEW folder segments, used when shortening them. */
     CategoryLanguage word_language{CategoryLanguage::English};
+    /** @brief Most existing folders compared in one request; larger catalogs are split and the winners compared. */
+    int folders_per_request{kDefaultFoldersPerRequest};
 };
 
 /** @brief Content-driven destination comparisons; the model, not lexical scores, chooses every finalist. */

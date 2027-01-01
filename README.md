@@ -86,12 +86,14 @@ the organized library.
 This is a fork of [hyperfield/ai-file-sorter](https://github.com/hyperfield/ai-file-sorter). On top of upstream it adds:
 
 - A thinking level, thinking budget and request timeout for each [custom API connection](#using-a-custom-openai-compatible-api).
-- Separate thinking levels for reading content, naming and choosing folders.
+- A **Custom** thinking level with separate levels for reading content, naming and choosing folders.
 - [Reading scanned PDFs](#image-analysis-visual-llm) that have no embedded text, by having a vision-capable API connection transcribe their first pages.
 - New subfolders suggested in existing-folder mode are named in your [category language](#category-language-selection).
+- Filenames for documents, and for pictures analyzed by an API vision connection, are written directly in your [category language](#category-language-selection) instead of being translated from English.
 - Saved categories and names are protected when a later run fails, is stopped or analyzes a file again.
 - A [word limit for new folder and subfolder names](#sorting-modes-and-destinations).
 - Existing-folder sorting reads up to 5000 destination folders instead of 500, and the limit can be changed with **Maximum folders to read** in **Sorting rules...**.
+- A [**Folders per request**](#sorting-modes-and-destinations) setting for how many existing folders are compared in one model request.
 - A fix for [building on Windows](#windows) against the precompiled llama.cpp libraries.
 
 Details are in the [changelog](CHANGELOG.md#unreleased). This fork provides no builds or releases: the download links and release badges in this README point to upstream, whose releases do not contain these additions. To use them, build from source.
@@ -203,7 +205,7 @@ See [what's new in 2.1.2](CHANGELOG.md#212---2026-12-07) or browse the
 - **Configurable categorization controls**: Use whitelists, taxonomy normalization, consistency modes, and review-time edits to steer categories and subcategories.
 - **Two categorization modes**: Pick **More Refined** for more specific labels with less pressure to stay in broad default categories, or **More Consistent** for steadier top-level categories across similar files.
 - **Category whitelists**: Define named whitelists of allowed categories/subcategories, including smart branching lists where each main category has its own allowed subcategories. Manage them under **Settings → Manage category whitelists…**, then toggle/select them in the main window when you want to constrain model output for a session.
-- **Category and rename languages**: Categories are chosen in English behind the scenes and then shown in your selected category language. Suggested filenames for images, documents, and supported audio/video files are localized the same way. The available languages depend on the selected local model.
+- **Category and rename languages**: Categories are chosen in English behind the scenes and then shown in your selected category language. Suggested filenames for images, documents, and supported audio/video files use the same language: document names and picture names from an API vision connection are written in it directly, the others are translated. The available languages depend on the selected local model.
 - **Custom local LLMs**: Register your own local GGUF models directly from the **Select LLM** dialog. Add a matching MMProj file to make a custom model available for image analysis as well.
 - **Grouped model selection**: The **Select LLM** dialog has a **Local LLMs** tab for built-in models and custom GGUF files, and an **API connections** tab for Gemini, OpenAI, and custom OpenAI-compatible endpoints. Each tab uses a dropdown and shows the selected option's description and settings.
 - **Image content analysis (Visual LLM)**: Suggest categories and filenames from what's in a picture, including screenshots. Use a local visual model or a vision-capable OpenAI-compatible connection. You can also rename pictures in place.
@@ -271,9 +273,22 @@ The app reads up to 5000 destination folders, level by level. Change this with
 destination holds more, the deepest folders are left out and the analysis says so.
 Folders that were left out are not offered for new files. A higher limit makes each
 new file slower, because the folders are read for every file and the model compares
-them in groups of at most 128, so more folders mean more model requests. Asking for
-a new folder sends the whole list at once, which a model with a small context window
-may not accept.
+them in groups, so more folders mean more model requests.
+
+**Folders per request** in **Sorting rules...** sets the size of these groups (128 by
+default, 16 to 20000). A higher value means fewer requests per file but longer
+prompts. It needs a model with enough context, and the model may choose less
+accurately from a long list. Some servers shorten an oversized request without
+saying so, which hides folders from the model, so check the context size the server
+uses. If the server reports that a request does not fit its
+context, the list is split in halves and compared again. A longer request can also
+take longer than the request timeout, and a timeout does not split the list. Only
+custom API connections can raise that limit, with their **Request timeout**. OpenAI
+and Gemini connections have a fixed 5-second request timeout, so a large value can
+make every folder choice time out; lower it in that case. Asking for a new folder
+sends the whole list at once. If that does not fit, it is retried with half as many folders, keeping the
+ones closest to the destination root. Saved results stay valid when you change
+this setting.
 
 ### Folder structures and plugins
 
@@ -324,8 +339,11 @@ More consistent
 ### Category language selection
 
 - Category labels are chosen in English first behind the scenes, then shown in the category language you selected under **Settings → Category language**.
-- Suggested filenames for image, document, and supported audio/video rename flows are also localized into the selected **Settings → Category language** target before review/apply.
-- Image and document naming prompts initially request English descriptive words while preserving proper nouns and identifiers. The desktop app can then localize the suggestions before review.
+- Suggested filenames for image, document, and supported audio/video rename flows are in the selected **Settings → Category language** too.
+- Document analysis (local or API text model, including scanned PDFs) and picture analysis through an API vision connection ask for filenames directly in that language, while preserving proper nouns and identifiers. No translation request follows.
+- Local picture models, audio/video tags and fallback names (used when the model returns no usable filename) are still named in English first and then translated.
+- A saved name already in your category language is not translated again. Other saved names are translated when you change the category language, except names you type during review, which are never translated. Names saved by earlier versions, including ones typed then, are translated once on the next run in a non-English language.
+- With English as the category language, naming requests are unchanged.
 - The list is model-dependent for built-in local models. **Gemma 3 4B IT**, **Qwen3.5 4B**, and **Custom** local models expose the full app-supported category-language list. Legacy **Mistral 7B** configurations expose a smaller supported subset, and **Gemma 1.1 7B** stays English-only.
 - When the supported list is long, the menu is grouped into alphabetical submenus to keep it usable on smaller screens.
 
@@ -356,9 +374,9 @@ Custom local GGUF models can also be used for image analysis when their custom L
 
 You can also use a vision-capable **OpenAI-compatible API connection**, including a local llama.cpp, LM Studio, or Ollama server. Add or edit the connection in **Select LLM**, check **Vision-capable model**, then expand **Downloads** and choose **Connection: &lt;name&gt;** in **Image analysis models → Visual model**. Click **OK** and enable image-content analysis in the main window. The text/categorization model and visual model are selected independently. Existing API connections require this explicit vision opt-in. Enabling **Vision-capable model** opens an **OK / Cancel** notice explaining that images will be sent to the configured server. **Cancel** leaves the option off. Saved enabled connections do not prompt again during scans.
 
-For an API visual backend, AI File Sorter sends the image contents to that connection; the server must already have a vision model and any required projector loaded. No local GGUF or MMProj download is required in AI File Sorter. Requests use `/chat/completions` with an embedded PNG image, resized to at most 1536 pixels on its longest side with orientation applied and source metadata removed. A second, text-only request creates the filename from the description. Original file extensions and the configured filename word limit are preserved. API keys are optional for servers that do not require authentication. Each request waits for the connection's **Request timeout**; when that is **Default**, `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` applies (60 seconds if unset). A **Thinking budget** set on the connection applies to both requests, except one whose [thinking level](#using-a-custom-openai-compatible-api) is **Off**.
+For an API visual backend, AI File Sorter sends the image contents to that connection; the server must already have a vision model and any required projector loaded. No local GGUF or MMProj download is required in AI File Sorter. Requests use `/chat/completions` with an embedded PNG image, resized to at most 1536 pixels on its longest side with orientation applied and source metadata removed. A second, text-only request creates the filename from the description, in your [category language](#category-language-selection). Original file extensions and the configured filename word limit are preserved. API keys are optional for servers that do not require authentication. Each request waits for the connection's **Request timeout**; when that is **Default**, `AI_FILE_SORTER_CUSTOM_LLM_TIMEOUT` applies (60 seconds if unset). A **Thinking budget** set on the connection applies to both requests, except one whose [thinking level](#using-a-custom-openai-compatible-api) is **Off**.
 
-The same connection also reads **scanned PDFs**. When document-content analysis finds no embedded text in a PDF and the selected visual model is a vision-capable API connection, AI File Sorter renders the first 3 pages (grayscale, 2048 pixels on the longest side), asks that server to transcribe them, and then summarizes, categorizes and renames the document as usual. **This does not depend on picture-content analysis:** an API connection that was selected as the visual model earlier receives these pages even while picture analysis is turned off, and even when the text model is local. To keep scans on this computer, select a built-in or custom local visual model instead. Built-in and custom local visual models cannot read scans, and builds without PDFium cannot render them. These requests use the connection's **Thinking: read content** level, which follows its **Thinking level** by default, and its **Thinking budget** unless that level is **Off**; raise its **Request timeout** if pages time out.
+The same connection also reads **scanned PDFs**. When document-content analysis finds no embedded text in a PDF and the selected visual model is a vision-capable API connection, AI File Sorter renders the first 3 pages (grayscale, 2048 pixels on the longest side), asks that server to transcribe them, and then summarizes, categorizes and renames the document as usual. **This does not depend on picture-content analysis:** an API connection that was selected as the visual model earlier receives these pages even while picture analysis is turned off, and even when the text model is local. To keep scans on this computer, select a built-in or custom local visual model instead. Built-in and custom local visual models cannot read scans, and builds without PDFium cannot render them. These requests use the connection's **Thinking level**, or its **Thinking: read content** level while that is **Custom**, and its **Thinking budget** unless that level is **Off**; raise its **Request timeout** if pages time out.
 
 ### Required visual LLM files
 
@@ -1504,8 +1522,8 @@ Local and private-network API servers do not require public internet access. AI 
 
 For thinking models, the connection dialog has these optional settings:
 
-- **Thinking level** - sent as `reasoning_effort` (`none`, `low`, `medium` or `high`) with each request. **Default** sends nothing; keep it if the server does not support `reasoning_effort`. **Off** turns thinking off and ignores the thinking budget. With **Low**, **Medium** or **High**, set a thinking budget so thinking leaves room for the answer.
-- **Thinking: read content**, **Thinking: name** and **Thinking: choose folder** - use another level for one kind of request. **Same as connection** (default) follows **Thinking level**. An override replaces only the level: the thinking budget and request timeout of the connection still apply, and the budget is sent unless that level is **Off**.
+- **Thinking level** - sent as `reasoning_effort` (`none`, `low`, `medium` or `high`) with each request. **Default** sends nothing; keep it if the server does not support `reasoning_effort`. **Off** turns thinking off and ignores the thinking budget. With **Low**, **Medium** or **High**, set a thinking budget so thinking leaves room for the answer. Each of these applies to every request. **Custom** sets a level per kind of request with the three fields below.
+- **Thinking: read content**, **Thinking: name** and **Thinking: choose folder** - the level for one kind of request (**Default**, **Off**, **Low**, **Medium** or **High**). They can be changed only while **Thinking level** is **Custom**; otherwise they are greyed out and show the general level, and the values you chose for **Custom** are kept. The first time you choose **Custom**, all three start with the level selected before. Only the level differs per kind: the thinking budget and request timeout of the connection still apply, and the budget is sent unless that level is **Off**.
   - **Read content**: document summaries (including their suggested filenames), image descriptions and scanned pages.
   - **Name**: categories, translations and image filenames.
   - **Choose folder**: comparing existing folders and suggesting new ones with **Use existing folder structure**.

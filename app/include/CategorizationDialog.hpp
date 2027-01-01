@@ -165,6 +165,7 @@ private:
     static constexpr int kTargetFolderExistsRole = Qt::UserRole + 17;
     static constexpr int kFolderTreeAllowNewFoldersRole = Qt::UserRole + 18;
     static constexpr int kFolderTreeRoutingExplanationRole = Qt::UserRole + 19;
+    static constexpr int kSuggestedNameEditedRole = Qt::UserRole + 20;
 
     enum Column {
         ColumnSelect = 0,

@@ -518,3 +518,126 @@ TEST_CASE("Folder proposals are untouched without word limits", "[llm-routing][f
     REQUIRE(result);
     CHECK(result->relative_path == proposal);
 }
+
+namespace {
+std::vector<FolderTreeCatalog::Entry> numbered_folders(int count)
+{
+    std::vector<FolderTreeCatalog::Entry> entries;
+    for (int i = 0; i < count; ++i) {
+        std::ostringstream name;
+        name << "Department " << std::setw(3) << std::setfill('0') << i;
+        entries.push_back({name.str(), 1});
+    }
+    return entries;
+}
+
+std::size_t listed_folders(const std::string& context, std::span<const FolderTreeCatalog::Entry> entries)
+{
+    return static_cast<std::size_t>(std::count_if(entries.begin(), entries.end(), [&](const auto& entry) {
+        return context.find("\n" + entry.relative_path + "\n") != std::string::npos;
+    }));
+}
+}
+
+TEST_CASE("FolderTreeLLMRouter compares as many folders per request as configured", "[llm-routing][folders-per-request]")
+{
+    const int per_request = GENERATE(0, 16, 1000);
+    CAPTURE(per_request);
+    const auto entries = numbered_folders(200);
+    const FolderTreeCatalog::Catalog catalog(entries);
+    FolderTreeRoutingOptions options;
+    options.folders_per_request = per_request;
+    std::size_t calls = 0;
+    std::size_t largest = 0;
+    const auto& target = entries.back().relative_path;
+    const auto result = FolderTreeLLMRouter::select(catalog, false, "", "", {},
+        [&](const auto& context, const auto&) {
+            ++calls;
+            largest = std::max(largest, listed_folders(context, entries));
+            if (context.find("\n" + target + "\n") != std::string::npos) return selected(target);
+            return std::string(R"({"targetFolder":null,"createFolder":false})");
+        }, {}, options);
+    REQUIRE(result);
+    CHECK(result->relative_path == target);
+    if (per_request == 1000) {
+        CHECK(calls == 1);
+        CHECK(largest == entries.size());
+    } else {
+        CHECK(calls > 1);
+        // A limit too small to compare two finalists is raised to two.
+        CHECK(largest <= static_cast<std::size_t>(std::max(per_request, 2)));
+    }
+}
+
+TEST_CASE("FolderTreeLLMRouter default folder groups keep the previous requests", "[llm-routing][folders-per-request]")
+{
+    const auto entries = numbered_folders(200);
+    const FolderTreeCatalog::Catalog catalog(entries);
+    const std::span<const FolderTreeCatalog::Entry> all(catalog.entries());
+    std::vector<std::string> contexts;
+    const auto result = FolderTreeLLMRouter::select(catalog, false, "Finance", "Car", {},
+        [&](const auto& context, const auto&) {
+            contexts.push_back(context);
+            return selected(context.find("\n" + all[0].relative_path + "\n") != std::string::npos
+                ? all[0].relative_path : all[100].relative_path);
+        });
+    REQUIRE(result);
+    CHECK(FolderTreeRoutingOptions{}.folders_per_request == 128);
+    REQUIRE(contexts.size() == 3);
+    const auto expected = [&](std::span<const FolderTreeCatalog::Entry> group) {
+        return FolderTreeCatalog::build_candidate_prompt_context(catalog, group, false, "Finance", "Car", {});
+    };
+    CHECK(contexts[0] == expected(all.first(100)));
+    CHECK(contexts[1] == expected(all.subspan(100)));
+    const std::vector<FolderTreeCatalog::Entry> finalists{all[0], all[100]};
+    CHECK(contexts[2] == expected(finalists));
+}
+
+TEST_CASE("FolderTreeLLMRouter shortens an oversized new folder proposal", "[llm-routing][folders-per-request]")
+{
+    std::vector<FolderTreeCatalog::Entry> entries;
+    // Deeper folders come first, so only ordering by depth keeps the shallow ones.
+    for (int i = 0; i < 12; ++i) entries.push_back({"Archive/Box/Item " + std::to_string(10 + i), 3});
+    for (const auto* name : {"Finance", "Travel", "Health"}) entries.push_back({name, 1});
+    entries.push_back({"Archive", 1});
+    entries.push_back({"Archive/Box", 2});
+    const FolderTreeCatalog::Catalog catalog(entries);
+    constexpr std::size_t kFits = 5;
+    std::vector<std::string> proposals;
+    int overflows = 0;
+    const auto result = FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [&](const auto& context, const auto&) {
+            if (context.find(FolderTreeSelectionContract::kProposalMarker) == std::string::npos) {
+                return std::string(R"({"targetFolder":null,"createFolder":false})");
+            }
+            if (listed_folders(context, entries) > kFits) {
+                ++overflows;
+                throw PromptBudgetError("too many folders");
+            }
+            proposals.push_back(context);
+            // The first fitting reply is invalid: shortening must not use up the corrective retry.
+            // "Archive/Box/Item 10" is no longer listed, but parsing still knows it.
+            return proposals.size() == 1 ? selected("../outside", true)
+                                         : selected("Archive/Box/Item 10", true);
+        });
+    REQUIRE(result);
+    CHECK(result->relative_path == "Archive/Box/Item 10");
+    CHECK(result->exists);
+    CHECK_FALSE(result->suggested_new);
+    CHECK(overflows == 2);
+    REQUIRE(proposals.size() == 2);
+    CHECK(listed_folders(proposals.front(), entries) == 4);
+    for (const auto* shallow : {"Finance", "Travel", "Health", "Archive"}) {
+        CHECK(proposals.front().find("\n" + std::string(shallow) + "\n") != std::string::npos);
+    }
+    CHECK(proposals.back().compare(0, proposals.front().size(), proposals.front()) == 0);
+    CHECK(proposals.back().find("Invalid proposal") != std::string::npos);
+
+    CHECK_THROWS_AS(FolderTreeLLMRouter::select(catalog, true, "", "", {},
+        [](const auto& context, const auto&) {
+            if (context.find(FolderTreeSelectionContract::kProposalMarker) != std::string::npos) {
+                throw PromptBudgetError("mandatory content cannot fit");
+            }
+            return std::string(R"({"targetFolder":null,"createFolder":false})");
+        }), PromptBudgetError);
+}

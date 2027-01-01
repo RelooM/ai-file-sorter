@@ -1095,6 +1095,16 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
         const bool used_consistency = file_item->data(kUsedConsistencyRole).toBool();
         const FileType file_type = static_cast<FileType>(file_item->data(kFileTypeRole).toInt());
         const auto cached_entry = db_manager->get_categorized_file(file_path, file_name, file_type);
+        // A typed name is never translated; any other name keeps the language it was saved with.
+        const std::string name_language =
+            suggested_item && suggested_item->data(kSuggestedNameEditedRole).toBool()
+                ? std::string("*")
+                : db_manager->get_suggested_name_language(file_path, file_name, file_type);
+        const auto keep_name_language = [&] {
+            if (!name_language.empty()) {
+                db_manager->set_suggested_name_language(file_path, file_name, file_type, name_language);
+            }
+        };
         if (rename_only) {
             if (cached_entry) {
                 const auto localized_cached = db_manager->localize_categorized_file(*cached_entry, category_language_);
@@ -1146,6 +1156,7 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
             }
             db_manager->insert_or_update_file_with_categorization(
                 file_name, file_type_label, file_path, resolved, used_consistency, suggested_name, true);
+            keep_name_language();
             continue;
         }
 
@@ -1185,6 +1196,7 @@ void CategorizationDialog::record_categorization_to_db(bool learn_approved_mappi
         }
         db_manager->insert_or_update_file_with_categorization(
             file_name, file_type_label, file_path, resolved, used_consistency, suggested_name);
+        keep_name_language();
 
         if (preserve_display_labels) {
             update_category_roles(category_item,
@@ -3412,6 +3424,11 @@ void CategorizationDialog::on_item_changed(QStandardItem* item)
                 ScopedFlag guard(suppress_item_changed_);
                 item->setText(QString());
             }
+        }
+        if (item->column() == ColumnSuggestedName) {
+            // Programmatic renames run with signals suppressed, so this is the user's own wording.
+            ScopedFlag guard(suppress_item_changed_);
+            item->setData(true, kSuggestedNameEditedRole);
         }
         if (item->column() == ColumnTargetFolder) {
             item->setData(QString(), kFolderTreeRoutingExplanationRole);

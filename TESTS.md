@@ -414,6 +414,25 @@ Destination folder limit (`[folder-scan-limit]`):
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-scan-limit]"`.
 
+Folders per request (`[folders-per-request]`):
+- `test_folder_tree_llm_router.cpp`: a high limit compares all folders in one request and a low one splits them; the default of 128 sends the same requests as before; a new folder request that does not fit is retried with the shallowest folders, without using up the corrective retry, and replies are still read against all folders.
+- `test_remote_api_error.cpp`: llama.cpp server context overflow replies ask for a smaller request; other HTTP 400 replies stay refused.
+- `test_sorting_rules.cpp`: **Folders per request** defaults to 128, persists within 16 to 20000, uses the default for missing or malformed values, and is mirrored by the dialog's spin box.
+- `test_content_context_routing.cpp`: routing uses the configured group size and keeps saved routes when it changes; a context overflow from a loopback server splits the list and still finds the destination.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folders-per-request]"`.
+
+Filename language (`[filename-language]`):
+- `test_sorting_rules.cpp`: English document prompts are unchanged; other languages ask for the filename directly in that language.
+- `test_http_image_analyzer.cpp`: complete English and German filename prompts; a name derived from the description claims no language.
+- `test_unicode_boundaries.cpp` and `test_filename_localization_service.cpp`: names keep the words of every script and respect the word and length limits; a failed translation is told apart from an unchanged name.
+- `test_content_analysis_cache.cpp` and `test_database_manager_rename_only.cpp`: the language of a name is stored, added to existing databases and dropped when the name changes.
+- `test_content_context_routing.cpp`: direct names are not translated, English evidence is translated once, failed translations are retried, typed names are kept, and English runs send the same requests as before.
+- `test_categorization_dialog.cpp`: typed names are marked, numbering by the dialog is not.
+- Reserved Windows device names are rejected as direct filenames, and closing the review keeps a translated rename-only name together with its language.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[filename-language]"`.
+
 `tests/unit/test_sorting_rules.cpp` covers:
 - `Filename word limits default independently and persist within bounds`: image and
   document limits default to three, persist separately, and clamp invalid values
@@ -511,6 +530,10 @@ live inference. A live audit validates the boundary at application calls to
 `llama_decode`, not internal GPU kernels.
 
 ## Unit test catalog
+
+### The real user profile
+
+On Windows, redirecting `APPDATA` or `HOME` does not move the app's config folder; only `AI_FILE_SORTER_CONFIG_DIR` does. Tests that touch settings, logs or model folders point these at a temporary directory themselves, and `test_profile_isolation.cpp` does the same for the whole `ai_file_sorter_tests` run as a fallback.
 
 ### Content evidence and destination routing regressions
 
@@ -3540,17 +3563,18 @@ Thinking level (same setup; filter `"[thinking-level]"`):
 | Custom API thinking level persists and can be reset to Default | Round-trip each level, then reset to Default, save and reload. |
 | Unknown stored thinking levels load as Default | A missing or unrecognized `ThinkingLevel` loads as Default. |
 | Custom API dialog keeps the thinking level and greys out the budget when Off | Load and return each level; Off disables the budget spin box and keeps its value. |
-| Custom API text requests carry the thinking level | Default sends no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
+| Custom API text requests carry the thinking level | Default and Custom with default groups send no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
 | HTTP vision applies the connection's thinking level to both requests | The same rules for both image-analysis requests. |
-| Custom API thinking overrides persist and can be reset to the connection level | Round-trip a different level per request group, then reset all three, save and reload. |
-| Missing and unknown stored thinking overrides follow the connection | Missing or unrecognized override keys load as empty and leave `ThinkingLevel` alone. |
-| Custom API dialog keeps the thinking override of each request group | Load and return each choice of the three override boxes; **Same as connection** is stored empty. |
-| Custom API dialog greys out the budget only when every request group is Off | Any one group that still thinks enables the budget spin box. |
-| A thinking override replaces only the level of its request group | Overrides and fallback per group; no budget for Off, the connection's budget otherwise. |
+| Custom API group thinking levels persist and survive a general level | Round-trip a different level per request group under Custom, then keep them through a general level and repeated reloads. |
+| Missing and unknown stored group thinking levels load as Default | Missing or unrecognized group keys load as empty and leave `ThinkingLevel` alone. |
+| Stored thinking overrides of a general level load as Custom | A section without `ThinkingGroupsSet` that has overrides loads as Custom with the same effective levels, also after saving. |
+| Custom API dialog unlocks the group thinking levels only for Custom | Greyed-out boxes show the general level; the first Custom starts with it; group levels survive a general level and reopening. |
+| Custom API dialog greys out the budget only when every request group is Off | Under Custom any group that still thinks enables the budget spin box; a general Off disables it. |
+| Group thinking levels apply only while the connection is Custom | A general level applies to every group; under Custom each group has its own level and no budget for Off. |
 | API text requests use the thinking level of their request group | Document summaries, completions, categorization and folder selection each send their group's level and budget. |
-| Without thinking overrides every API text request is the same as before | Document and folder-selection requests equal the completion and categorization requests. |
+| Under a general thinking level every API text request is the same as before | Remembered group levels are ignored: document and folder-selection requests equal the completion and categorization requests. |
 | HTTP vision uses the read content level for content and the name level for filenames | Image description and scanned page use one level, the image filename the other. |
-| Rejected scans are uploaded again only when the level for reading content changes | Name and folder overrides cause no new upload; the read content level does (needs PDFium). |
+| Rejected scans are uploaded again only when the level for reading content changes | Name and folder levels cause no new upload; the read content level does (needs PDFium). |
 | HeadlessAnalysisCommand sends the name and choose folder thinking levels | An existing-folder run sends one level when naming and another when choosing the folder. |
 
 ### Scanned PDFs read by an API vision model

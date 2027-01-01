@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "DatabaseManager.hpp"
 #include "DatabaseTaxonomyNormalizer.hpp"
@@ -547,6 +548,42 @@ TEST_CASE("DatabaseManager rolls back Unicode key migration completely when a wr
         DatabaseManager recovered(root.path().string());
         CHECK(recovered.resolve_category("Café", "Økonomi").taxonomy_id == 10);
     }
+}
+
+TEST_CASE("DatabaseManager keeps a name's language until the name changes", "[filename-language]") {
+    TempDir base_dir;
+    EnvVarGuard cache_file("CATEGORIZATION_CACHE_FILE", std::nullopt);
+    const bool legacy_table = GENERATE(false, true);
+    if (legacy_table) {
+        sqlite3* connection = nullptr;
+        REQUIRE(sqlite3_open((base_dir.path() / "categorization_results.db").string().c_str(), &connection) == SQLITE_OK);
+        RawDatabase raw(connection, sqlite3_close);
+        execute_sql(raw.get(), "CREATE TABLE file_categorization (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "file_name TEXT NOT NULL, file_type TEXT NOT NULL, dir_path TEXT NOT NULL, category TEXT NOT NULL, "
+            "subcategory TEXT, suggested_name TEXT, taxonomy_id INTEGER, categorization_style INTEGER DEFAULT 0, "
+            "rename_only INTEGER DEFAULT 0, rename_applied INTEGER DEFAULT 0, "
+            "categorization_policy TEXT NOT NULL DEFAULT '', timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, "
+            "UNIQUE(file_name, file_type, dir_path));");
+        execute_sql(raw.get(), "INSERT INTO file_categorization(file_name,file_type,dir_path,category,subcategory,"
+            "suggested_name) VALUES('note.txt','F','/sample','Documents','Notes','old_note.txt');");
+    }
+    DatabaseManager db(base_dir.path().string());
+    const auto language = [&] { return db.get_suggested_name_language("/sample", "note.txt", FileType::File); };
+    const auto save = [&](const std::string& name, const std::string& subcategory) {
+        REQUIRE(db.insert_or_update_file_with_categorization(
+            "note.txt", "F", "/sample", {0, "Documents", subcategory}, false, name));
+    };
+    CHECK(language().empty());
+    CHECK_FALSE(db.set_suggested_name_language("/sample", "absent.txt", FileType::File, "German"));
+    save("notiz.txt", "Notes");
+    REQUIRE(db.set_categorization_policy("/sample", "note.txt", FileType::File, "policy"));
+    REQUIRE(db.set_suggested_name_language("/sample", "note.txt", FileType::File, "German"));
+    CHECK(language() == "German");
+    CHECK(db.get_categorization_policy("/sample", "note.txt", FileType::File) == "policy");
+    save("notiz.txt", "Letters");
+    CHECK(language() == "German");
+    save("brief.txt", "Letters");
+    CHECK(language().empty());
 }
 
 TEST_CASE("DatabaseManager keeps rename-only entries with empty labels") {

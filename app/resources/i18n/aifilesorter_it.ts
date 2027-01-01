@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Fai clic su OK per abilitare questa impostazione o su Annulla per lasciarla disabilitata.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Come la connessione</translation>
+            <source>Custom</source>
+            <translation>Personalizzato</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3902,6 +3902,14 @@ Aggiorna per continuare. Se scegli di uscire, l'applicazione verrà chiusa.</tra
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Si applica all’ordinamento con «Usa struttura di cartelle esistente». Le cartelle oltre questo limite vengono ignorate, a partire dalle più profonde. Valori più alti rallentano l’elaborazione di ogni nuovo file.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Cartelle per richiesta</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Si applica all’ordinamento con «Usa struttura di cartelle esistente». Quante cartelle esistenti il modello confronta in una richiesta. Valori più alti comportano meno richieste per file ma prompt più lunghi, richiedono un modello con contesto sufficiente e possono rendere la scelta meno precisa.</translation>
         </message>
     </context>
     <context>

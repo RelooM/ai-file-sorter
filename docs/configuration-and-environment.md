@@ -66,12 +66,17 @@ Each connection is stored in its own `[CustomApi_<id>]` section of
 - `ThinkingLevel` - sent as `reasoning_effort`: `none`, `low`, `medium` or
   `high`. Empty (the default) or any other value sends nothing. With `none`,
   the thinking budget is not sent and `max_tokens` limits are not raised.
+  `custom` is never sent: each kind of request then uses its own key below.
 - `ThinkingLevelReadContent`, `ThinkingLevelName`, `ThinkingLevelChooseFolder` -
-  replace `ThinkingLevel` for one kind of request, with the same values and
-  rules: document summaries, image descriptions and scanned pages; categories,
-  translations and image filenames; and choosing folders with **Use existing
-  folder structure**. Empty (the default) or any other value follows
-  `ThinkingLevel`.
+  used only while `ThinkingLevel` is `custom`, with the same values and rules
+  (except `custom`): document summaries, image descriptions and scanned pages;
+  categories, translations and image filenames; and choosing folders with
+  **Use existing folder structure**. Empty (the default) or any other value
+  sends nothing. Under any other `ThinkingLevel` they are kept but ignored.
+- `ThinkingGroupsSet` - written by the app: `true` once **Custom** was chosen.
+  In a section without this key, a non-empty group key overrides
+  `ThinkingLevel`, so it loads as `custom` with each group set to its override,
+  else to the old `ThinkingLevel`.
 - `RequestTimeoutSeconds` - the per-reply limit described above.
 - `ThinkingBudgetTokens` (0-131072) - sent as `reasoning_budget_tokens`; any
   `max_tokens` limit is raised to leave separate room for the answer.

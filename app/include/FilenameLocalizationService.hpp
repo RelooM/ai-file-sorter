@@ -3,6 +3,7 @@
 #include "CategoryLanguage.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace spdlog { class logger; }
@@ -65,6 +66,23 @@ public:
                                   CategoryLanguage language,
                                   ILLMClient& llm,
                                   Options options) const;
+
+    /**
+     * @brief Translates a suggested filename, reporting whether the translation worked.
+     * @param suggested_name Suggested filename in any language, including extension when present.
+     * @param language Target language, which may be English.
+     * @param llm LLM client used for the translation request.
+     * @return Translated filename, possibly unchanged, or empty on any failure.
+     */
+    std::optional<std::string> translate_filename(const std::string& suggested_name,
+                                                  CategoryLanguage language,
+                                                  ILLMClient& llm) const;
+
+    /** @brief translate_filename() with optional filename-length constraints. */
+    std::optional<std::string> translate_filename(const std::string& suggested_name,
+                                                  CategoryLanguage language,
+                                                  ILLMClient& llm,
+                                                  Options options) const;
 
 private:
     /**

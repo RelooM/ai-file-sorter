@@ -1,6 +1,7 @@
 #include "ImageFilenamePolicy.hpp"
 #include "Utils.hpp"
 
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 #include <unordered_set>
@@ -78,6 +79,63 @@ QStringList meaningful_words(const QString& value, size_t max_words) {
 }
 
 } // namespace
+
+QStringList ImageFilenamePolicy::localized_words(const QString& value) {
+    constexpr char32_t kZeroWidthNonJoiner = 0x200C;
+    constexpr char32_t kZeroWidthJoiner = 0x200D;
+    QStringList words;
+    QString current;
+    // Code points, not UTF-16 units: letters outside the basic plane are letters too.
+    for (const char32_t ch : value.toUcs4()) {
+        const auto category = QChar::category(ch);
+        if (QChar::isLetterOrNumber(ch)) {
+            const char32_t lower = QChar::toLower(ch);
+            current.append(QString::fromUcs4(&lower, 1));
+        } else if (category == QChar::Mark_NonSpacing || category == QChar::Mark_SpacingCombining ||
+                   category == QChar::Mark_Enclosing) {
+            // Vowel signs and accents belong to the word they are written in.
+            if (!current.isEmpty()) current.append(QString::fromUcs4(&ch, 1));
+        } else if (ch != kZeroWidthNonJoiner && ch != kZeroWidthJoiner && !current.isEmpty()) {
+            words.push_back(current);
+            current.clear();
+        }
+    }
+    if (!current.isEmpty()) words.push_back(current);
+    return words;
+}
+
+std::string ImageFilenamePolicy::sanitize_localized_filename(const std::string& value,
+                                                             size_t max_words,
+                                                             const std::filesystem::path& original) {
+    QString cleaned = clean_model_output(value);
+    const QString extension = sanitize_utf8_text(Utils::path_to_utf8(original.extension()));
+    if (!extension.isEmpty() && cleaned.endsWith(extension, Qt::CaseInsensitive)) {
+        cleaned.chop(extension.size());
+    }
+    QStringList words = localized_words(cleaned);
+    if (static_cast<size_t>(words.size()) > max_words) {
+        words = words.mid(0, static_cast<qsizetype>(max_words));
+    }
+    QString stem = words.join('_');
+    constexpr auto kLimit = static_cast<qsizetype>(kMaxLocalizedFilenameLength);
+    if (stem.size() > kLimit) {
+        // Drop a word that would be cut; a single overlong word has to be cut.
+        const qsizetype word_end = stem.lastIndexOf('_', kLimit);
+        stem.truncate(word_end > 0 ? word_end : kLimit);
+        if (!stem.isEmpty() && stem.back().isHighSurrogate()) stem.chop(1);
+    }
+    while (stem.endsWith('_')) stem.chop(1);
+    const std::string result = stem.toUtf8().toStdString();
+    return is_reserved_device_name(result) ? std::string() : result;
+}
+
+bool ImageFilenamePolicy::is_reserved_device_name(const std::string& stem) {
+    // Windows also reserves the port names with superscript digits.
+    static const QRegularExpression pattern(
+        QStringLiteral("\\A(con|prn|aux|nul|(com|lpt)[0-9\\x{00B9}\\x{00B2}\\x{00B3}])\\z"),
+        QRegularExpression::CaseInsensitiveOption);
+    return pattern.match(QString::fromStdString(stem)).hasMatch();
+}
 
 std::string ImageFilenamePolicy::sanitize_filename(const std::string& value,
                                                   size_t max_words,

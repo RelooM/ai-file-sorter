@@ -344,6 +344,16 @@ public:
      */
     void set_max_scanned_folders(int folders);
     /**
+     * @brief Returns how many existing folders are compared in one model request.
+     * @return Group size between 16 and 20000.
+     */
+    int get_folders_per_request() const;
+    /**
+     * @brief Sets the comparison group size, clamped to the supported range.
+     * @param folders Folders per request from 16 to 20000.
+     */
+    void set_folders_per_request(int folders);
+    /**
      * @brief Returns whether image filename suggestions should include EXIF date/place prefixes.
      * @return True when EXIF date/place prefixes are enabled for image rename suggestions.
      */
@@ -800,6 +810,7 @@ private:
     int folder_words{kNoFolderWordLimit};
     int subfolder_words{kNoFolderWordLimit};
     int max_scanned_folders{kDefaultScannedFolders};
+    int folders_per_request{kDefaultFoldersPerRequest};
     bool document_options_expanded{false};
     bool rename_documents_only{false};
     bool process_documents_only{false};

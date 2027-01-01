@@ -474,6 +474,7 @@ void DatabaseManager::initialize_schema() {
             rename_only INTEGER DEFAULT 0,
             rename_applied INTEGER DEFAULT 0,
             categorization_policy TEXT NOT NULL DEFAULT '',
+            suggested_name_language TEXT NOT NULL DEFAULT '',
             timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(file_name, file_type, dir_path)
         );
@@ -500,6 +501,15 @@ void DatabaseManager::initialize_schema() {
                      nullptr, nullptr, &error_msg) != SQLITE_OK) {
         if (!is_duplicate_column_error(error_msg)) {
             db_log(spdlog::level::warn, "Failed to add categorization_policy column: {}", error_msg ? error_msg : "");
+        }
+        sqlite3_free(error_msg);
+    }
+
+    error_msg = nullptr;
+    if (sqlite3_exec(db, "ALTER TABLE file_categorization ADD COLUMN suggested_name_language TEXT NOT NULL DEFAULT '';",
+                     nullptr, nullptr, &error_msg) != SQLITE_OK) {
+        if (!is_duplicate_column_error(error_msg)) {
+            db_log(spdlog::level::warn, "Failed to add suggested_name_language column: {}", error_msg ? error_msg : "");
         }
         sqlite3_free(error_msg);
     }
@@ -1667,6 +1677,10 @@ bool DatabaseManager::insert_or_update_file_with_categorization(
             categorization_policy = '',
             subcategory = excluded.subcategory,
             suggested_name = excluded.suggested_name,
+            suggested_name_language = CASE
+                WHEN suggested_name IS excluded.suggested_name THEN suggested_name_language
+                ELSE ''
+            END,
             taxonomy_id = excluded.taxonomy_id,
             categorization_style = excluded.categorization_style,
             rename_only = excluded.rename_only,
@@ -1763,6 +1777,67 @@ bool DatabaseManager::set_categorization_policy(const std::string& dir_path,
     sqlite3_bind_text(statement.get(), 2, file_name.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(statement.get(), 3, file_type == FileType::File ? "F" : "D", -1, SQLITE_STATIC);
     sqlite3_bind_text(statement.get(), 4, policy.c_str(), -1, SQLITE_TRANSIENT);
+    return sqlite3_step(statement.get()) == SQLITE_DONE && sqlite3_changes(db) > 0;
+}
+
+std::string DatabaseManager::get_suggested_name_language(const std::string& dir_path,
+                                                         const std::string& file_name,
+                                                         FileType file_type) {
+    if (!db) return {};
+    ConnectionLock lock(db);
+    if (!ensure_path_aliases()) return {};
+    auto statement = prepare_statement(db,
+        "SELECT suggested_name_language FROM file_categorization "
+        "WHERE dir_path IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?1)) "
+        "AND file_name IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?2)) "
+        "AND file_type = ?3 ORDER BY timestamp DESC, id DESC LIMIT 1;");
+    if (!statement) return {};
+    sqlite3_bind_text(statement.get(), 1, dir_path.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 2, file_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 3, file_type == FileType::File ? "F" : "D", -1, SQLITE_STATIC);
+    if (sqlite3_step(statement.get()) != SQLITE_ROW) return {};
+    const auto* value = sqlite3_column_text(statement.get(), 0);
+    return value ? reinterpret_cast<const char*>(value) : "";
+}
+
+bool DatabaseManager::update_suggested_name(const std::string& dir_path,
+                                            const std::string& file_name,
+                                            FileType file_type,
+                                            const std::string& suggested_name,
+                                            const std::string& language) {
+    if (!db) return false;
+    ConnectionLock lock(db);
+    if (!ensure_path_aliases()) return false;
+    auto statement = prepare_statement(db,
+        "UPDATE file_categorization SET suggested_name = ?4, suggested_name_language = ?5 "
+        "WHERE dir_path IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?1)) "
+        "AND file_name IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?2)) "
+        "AND file_type = ?3;");
+    if (!statement) return false;
+    sqlite3_bind_text(statement.get(), 1, dir_path.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 2, file_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 3, file_type == FileType::File ? "F" : "D", -1, SQLITE_STATIC);
+    sqlite3_bind_text(statement.get(), 4, suggested_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 5, language.c_str(), -1, SQLITE_TRANSIENT);
+    return sqlite3_step(statement.get()) == SQLITE_DONE && sqlite3_changes(db) > 0;
+}
+
+bool DatabaseManager::set_suggested_name_language(const std::string& dir_path,
+                                                  const std::string& file_name,
+                                                  FileType file_type, const std::string& language) {
+    if (!db) return false;
+    ConnectionLock lock(db);
+    if (!ensure_path_aliases()) return false;
+    auto statement = prepare_statement(db,
+        "UPDATE file_categorization SET suggested_name_language = ?4 "
+        "WHERE dir_path IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?1)) "
+        "AND file_name IN (SELECT path FROM temp.aifs_path_alias WHERE comparison_key = aifs_path_key(?2)) "
+        "AND file_type = ?3;");
+    if (!statement) return false;
+    sqlite3_bind_text(statement.get(), 1, dir_path.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 2, file_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement.get(), 3, file_type == FileType::File ? "F" : "D", -1, SQLITE_STATIC);
+    sqlite3_bind_text(statement.get(), 4, language.c_str(), -1, SQLITE_TRANSIENT);
     return sqlite3_step(statement.get()) == SQLITE_DONE && sqlite3_changes(db) > 0;
 }
 

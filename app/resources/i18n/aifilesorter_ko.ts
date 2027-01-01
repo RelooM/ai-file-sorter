@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 이 설정을 활성화하려면 확인을, 비활성화 상태로 두려면 취소를 클릭하세요.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>연결 설정과 동일</translation>
+            <source>Custom</source>
+            <translation>사용자 지정</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3902,6 +3902,14 @@ Please update to continue. If you choose to quit, the application will close.</s
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>“기존 폴더 구조 사용” 정렬에 적용됩니다. 이 한도를 넘는 폴더는 가장 깊은 폴더부터 무시됩니다. 값이 클수록 새 파일마다 처리 속도가 느려집니다.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>요청당 폴더 수</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>“기존 폴더 구조 사용” 정렬에 적용됩니다. 모델이 한 번의 요청에서 비교하는 기존 폴더 수입니다. 값이 클수록 파일당 요청 수는 줄지만 프롬프트가 길어지고, 컨텍스트가 충분한 모델이 필요하며, 선택의 정확도가 떨어질 수 있습니다.</translation>
         </message>
     </context>
     <context>

@@ -5,6 +5,9 @@
 
 #include <QCoreApplication>
 #include <QDialog>
+#include <QString>
+
+#include <array>
 
 class QCheckBox;
 class QComboBox;
@@ -61,6 +64,10 @@ private:
      */
     void validate_inputs();
     /**
+     * @brief Unlock the group thinking levels for Custom; otherwise let them show the general level.
+     */
+    void update_thinking_groups();
+    /**
      * @brief Enable the thinking budget while any kind of request still thinks.
      */
     void update_thinking_budget_enabled();
@@ -75,6 +82,9 @@ private:
     QComboBox* thinking_read_content_combo{nullptr};
     QComboBox* thinking_name_combo{nullptr};
     QComboBox* thinking_choose_folder_combo{nullptr};
+    /** Group levels in combo order, kept while a general level is shown instead. */
+    std::array<QString, 3> thinking_group_levels;
+    bool thinking_groups_set{false};
     QSpinBox* thinking_budget_spin{nullptr};
     QSpinBox* request_timeout_spin{nullptr};
     QCheckBox* image_analysis_checkbox{nullptr};

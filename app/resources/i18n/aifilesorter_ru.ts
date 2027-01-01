@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Нажмите OK, чтобы включить эту настройку, или Отмена, чтобы оставить её отключённой.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Как в подключении</translation>
+            <source>Custom</source>
+            <translation>Пользовательский</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
@@ -3900,6 +3900,14 @@ Please update to continue. If you choose to quit, the application will close.</s
         <message>
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Применяется к сортировке «Использовать существующую структуру папок». Папки сверх этого предела не учитываются, начиная с самых глубоких. Чем больше значение, тем медленнее обрабатывается каждый новый файл.</translation>
+        </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Папок в одном запросе</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Применяется к сортировке «Использовать существующую структуру папок». Сколько существующих папок модель сравнивает в одном запросе. Чем больше значение, тем меньше запросов на файл, но тем длиннее промпты; нужна модель с достаточным контекстом, а выбор может стать менее точным.</translation>
         </message>
     </context>
     <context>
