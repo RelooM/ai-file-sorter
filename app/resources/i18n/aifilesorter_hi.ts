@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 इस सेटिंग को सक्षम करने के लिए ठीक पर क्लिक करें या इसे अक्षम रखने के लिए रद्द करें पर क्लिक करें।</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>कनेक्शन के समान</translation>
+            <source>Custom</source>
+            <translation>कस्टम</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

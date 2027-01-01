@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Klik op OK om deze instelling in te schakelen of op Annuleren om deze uitgeschakeld te laten.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Zelfde als verbinding</translation>
+            <source>Custom</source>
+            <translation>Aangepast</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

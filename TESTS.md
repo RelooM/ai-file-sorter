@@ -3540,17 +3540,18 @@ Thinking level (same setup; filter `"[thinking-level]"`):
 | Custom API thinking level persists and can be reset to Default | Round-trip each level, then reset to Default, save and reload. |
 | Unknown stored thinking levels load as Default | A missing or unrecognized `ThinkingLevel` loads as Default. |
 | Custom API dialog keeps the thinking level and greys out the budget when Off | Load and return each level; Off disables the budget spin box and keeps its value. |
-| Custom API text requests carry the thinking level | Default sends no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
+| Custom API text requests carry the thinking level | Default and Custom with default groups send no `reasoning_effort`; Off sends `none` without a budget or raised `max_tokens`; other levels keep the budget. |
 | HTTP vision applies the connection's thinking level to both requests | The same rules for both image-analysis requests. |
-| Custom API thinking overrides persist and can be reset to the connection level | Round-trip a different level per request group, then reset all three, save and reload. |
-| Missing and unknown stored thinking overrides follow the connection | Missing or unrecognized override keys load as empty and leave `ThinkingLevel` alone. |
-| Custom API dialog keeps the thinking override of each request group | Load and return each choice of the three override boxes; **Same as connection** is stored empty. |
-| Custom API dialog greys out the budget only when every request group is Off | Any one group that still thinks enables the budget spin box. |
-| A thinking override replaces only the level of its request group | Overrides and fallback per group; no budget for Off, the connection's budget otherwise. |
+| Custom API group thinking levels persist and survive a general level | Round-trip a different level per request group under Custom, then keep them through a general level and repeated reloads. |
+| Missing and unknown stored group thinking levels load as Default | Missing or unrecognized group keys load as empty and leave `ThinkingLevel` alone. |
+| Stored thinking overrides of a general level load as Custom | A section without `ThinkingGroupsSet` that has overrides loads as Custom with the same effective levels, also after saving. |
+| Custom API dialog unlocks the group thinking levels only for Custom | Greyed-out boxes show the general level; the first Custom starts with it; group levels survive a general level and reopening. |
+| Custom API dialog greys out the budget only when every request group is Off | Under Custom any group that still thinks enables the budget spin box; a general Off disables it. |
+| Group thinking levels apply only while the connection is Custom | A general level applies to every group; under Custom each group has its own level and no budget for Off. |
 | API text requests use the thinking level of their request group | Document summaries, completions, categorization and folder selection each send their group's level and budget. |
-| Without thinking overrides every API text request is the same as before | Document and folder-selection requests equal the completion and categorization requests. |
+| Under a general thinking level every API text request is the same as before | Remembered group levels are ignored: document and folder-selection requests equal the completion and categorization requests. |
 | HTTP vision uses the read content level for content and the name level for filenames | Image description and scanned page use one level, the image filename the other. |
-| Rejected scans are uploaded again only when the level for reading content changes | Name and folder overrides cause no new upload; the read content level does (needs PDFium). |
+| Rejected scans are uploaded again only when the level for reading content changes | Name and folder levels cause no new upload; the read content level does (needs PDFium). |
 | HeadlessAnalysisCommand sends the name and choose folder thinking levels | An existing-folder run sends one level when naming and another when choosing the folder. |
 
 ### Scanned PDFs read by an API vision model

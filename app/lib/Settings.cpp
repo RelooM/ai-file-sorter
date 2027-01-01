@@ -680,10 +680,26 @@ void Settings::load_custom_api_settings()
             const bool known = level == "none" || level == "low" || level == "medium" || level == "high";
             return known ? level : std::string();
         };
-        entry.thinking_level = load_thinking_level("ThinkingLevel");
+        entry.thinking_level = config.getValue(section, "ThinkingLevel", "") == "custom"
+            ? "custom" : load_thinking_level("ThinkingLevel");
         entry.thinking_level_read_content = load_thinking_level("ThinkingLevelReadContent");
         entry.thinking_level_name = load_thinking_level("ThinkingLevelName");
         entry.thinking_level_choose_folder = load_thinking_level("ThinkingLevelChooseFolder");
+        const auto groups_set = config.getValue(section, "ThinkingGroupsSet", "");
+        entry.thinking_groups_set = groups_set == "true";
+        // Without that key, group levels were overrides of a general level; keep their effect as Custom.
+        const auto groups = {&entry.thinking_level_read_content, &entry.thinking_level_name,
+                             &entry.thinking_level_choose_folder};
+        if (groups_set.empty() && entry.thinking_level != "custom" &&
+            std::any_of(groups.begin(), groups.end(), [](const std::string* level) { return !level->empty(); })) {
+            for (std::string* level : groups) {
+                if (level->empty()) {
+                    *level = entry.thinking_level;
+                }
+            }
+            entry.thinking_level = "custom";
+            entry.thinking_groups_set = true;
+        }
         entry.name = trim_copy(entry.name);
         entry.description = trim_copy(entry.description);
         entry.base_url = trim_copy(entry.base_url);
@@ -855,6 +871,8 @@ void Settings::save_custom_api_endpoints()
         config.setValue(section, "ThinkingLevelReadContent", entry.thinking_level_read_content);
         config.setValue(section, "ThinkingLevelName", entry.thinking_level_name);
         config.setValue(section, "ThinkingLevelChooseFolder", entry.thinking_level_choose_folder);
+        config.setValue(section, "ThinkingGroupsSet",
+                        to_bool_string(entry.thinking_groups_set || entry.thinking_level == "custom"));
     }
     config.setValue(api_section, "CustomApiIds", join_list(ids));
 }

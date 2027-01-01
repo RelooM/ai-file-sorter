@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Натисніть OK, щоб увімкнути цей параметр, або Скасувати, щоб залишити його вимкненим.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Як у підключенні</translation>
+            <source>Custom</source>
+            <translation>Власний</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

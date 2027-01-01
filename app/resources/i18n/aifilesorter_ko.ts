@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 이 설정을 활성화하려면 확인을, 비활성화 상태로 두려면 취소를 클릭하세요.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>연결 설정과 동일</translation>
+            <source>Custom</source>
+            <translation>사용자 지정</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

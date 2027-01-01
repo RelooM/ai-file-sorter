@@ -222,7 +222,7 @@ TEST_CASE("HTTP vision applies the connection's thinking level to both requests"
     TempDir temp;
     ChatCompletionTestServer server;
     auto endpoint = connection(server);
-    const std::string level = GENERATE("", "none", "low", "medium", "high");
+    const std::string level = GENERATE("", "none", "low", "medium", "high", "custom");
     INFO(level);
     endpoint.thinking_budget_tokens = 2048;
     endpoint.thinking_level = level;
@@ -231,11 +231,13 @@ TEST_CASE("HTTP vision applies the connection's thinking level to both requests"
     server.run([&] { return analyzer.analyze(path); });
     REQUIRE(server.requests.size() == 2);
     const bool off = level == "none";
+    // "custom" stands for the group levels, here all Default, and is never sent.
+    const std::string sent = level == "custom" ? std::string() : level;
     CHECK(server.requests[0].json.value("max_tokens").toInt() == (off ? 512 : 2731));
     CHECK(server.requests[1].json.value("max_tokens").toInt() == (off ? 128 : 2731));
     for (const auto& request : server.requests) {
-        CHECK(request.json.contains("reasoning_effort") == !level.empty());
-        CHECK(request.json.value("reasoning_effort").toString() == QString::fromStdString(level));
+        CHECK(request.json.contains("reasoning_effort") == !sent.empty());
+        CHECK(request.json.value("reasoning_effort").toString() == QString::fromStdString(sent));
         CHECK(request.json.contains("reasoning_budget_tokens") == !off);
     }
 }
@@ -382,7 +384,7 @@ TEST_CASE("API text requests use the thinking level of their request group", "[c
     QtAppContext qt;
     ChatCompletionTestServer server;
     auto endpoint = connection(server);
-    endpoint.thinking_level = "low";
+    endpoint.thinking_level = "custom";
     endpoint.thinking_budget_tokens = 2048;
     endpoint.thinking_level_read_content = "none";
     endpoint.thinking_level_name = "medium";
@@ -411,12 +413,16 @@ TEST_CASE("API text requests use the thinking level of their request group", "[c
     CHECK_FALSE(server.requests[3].json.contains("max_tokens"));
 }
 
-TEST_CASE("Without thinking overrides every API text request is the same as before", "[chat-transport][thinking-level]")
+TEST_CASE("Under a general thinking level every API text request is the same as before", "[chat-transport][thinking-level]")
 {
     QtAppContext qt;
     ChatCompletionTestServer server;
     auto endpoint = connection(server);
     endpoint.thinking_level = GENERATE("", "none", "high");
+    // Remembered group levels are ignored.
+    endpoint.thinking_level_read_content = "low";
+    endpoint.thinking_level_name = "medium";
+    endpoint.thinking_level_choose_folder = "low";
     endpoint.thinking_budget_tokens = 2048;
     LLMClient concrete(endpoint);
     ILLMClient& client = concrete;
@@ -441,7 +447,7 @@ TEST_CASE("HTTP vision uses the read content level for content and the name leve
     const auto [read_content, name] = GENERATE(table<std::string, std::string>({
         {"none", "high"}, {"medium", "none"}}));
     CAPTURE(read_content, name);
-    endpoint.thinking_level = "none";
+    endpoint.thinking_level = "custom";
     endpoint.thinking_budget_tokens = 2048;
     endpoint.thinking_level_read_content = read_content;
     endpoint.thinking_level_name = name;

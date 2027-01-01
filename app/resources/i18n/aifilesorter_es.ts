@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Haga clic en Aceptar para activar esta opción o en Cancelar para dejarla desactivada.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Igual que la conexión</translation>
+            <source>Custom</source>
+            <translation>Personalizado</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

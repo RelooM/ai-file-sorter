@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Ota asetus käyttöön valitsemalla OK tai jätä se pois käytöstä valitsemalla Peruuta.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Sama kuin yhteydellä</translation>
+            <source>Custom</source>
+            <translation>Mukautettu</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

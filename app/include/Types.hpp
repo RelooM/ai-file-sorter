@@ -115,14 +115,19 @@ struct CustomApiEndpoint {
     int thinking_budget_tokens{0};
     /** @brief Seconds to wait for each reply; 0 uses the environment or built-in default. */
     int request_timeout_seconds{0};
-    /** @brief Sent as reasoning_effort: "none", "low", "medium" or "high"; empty sends nothing. */
+    /**
+     * @brief Sent as reasoning_effort: "none", "low", "medium" or "high"; empty sends nothing.
+     * "custom" is never sent: each kind of request then uses its own level below.
+     */
     std::string thinking_level;
-    /** @brief Override of thinking_level for reading documents, images and scanned pages; empty follows it. */
+    /** @brief Level for reading documents, images and scanned pages while thinking_level is "custom". */
     std::string thinking_level_read_content;
-    /** @brief Override of thinking_level for categories, translations and filenames; empty follows it. */
+    /** @brief Level for categories, translations and filenames while thinking_level is "custom". */
     std::string thinking_level_name;
-    /** @brief Override of thinking_level for choosing destination folders; empty follows it. */
+    /** @brief Level for choosing destination folders while thinking_level is "custom". */
     std::string thinking_level_choose_folder;
+    /** @brief True once Custom was chosen, so the group levels are kept instead of taken from thinking_level. */
+    bool thinking_groups_set{false};
 };
 
 /** @brief Kinds of requests that can use their own thinking level. */
@@ -138,14 +143,15 @@ struct ThinkingSettings {
  * @brief Resolve the thinking settings of a connection for one kind of request.
  * @param endpoint Custom API connection.
  * @param group Kind of request.
- * @return The group's level, else the connection's, and the connection's budget unless that level is Off.
+ * @return The group's level for a "custom" connection, else the connection's, and the connection's
+ *         budget unless that level is Off.
  */
 inline ThinkingSettings thinking_for(const CustomApiEndpoint& endpoint, ThinkingGroup group) {
-    const std::string& override_level =
+    const std::string& group_level =
         group == ThinkingGroup::ReadContent ? endpoint.thinking_level_read_content
         : group == ThinkingGroup::Name      ? endpoint.thinking_level_name
                                             : endpoint.thinking_level_choose_folder;
-    const std::string& level = override_level.empty() ? endpoint.thinking_level : override_level;
+    const std::string& level = endpoint.thinking_level == "custom" ? group_level : endpoint.thinking_level;
     return {level, level == "none" ? 0 : endpoint.thinking_budget_tokens};
 }
 

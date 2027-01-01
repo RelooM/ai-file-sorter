@@ -2009,6 +2009,7 @@ TEST_CASE("Rejected scans are uploaded again only when the level for reading con
     REQUIRE(scan.server.requests.size() == 1);
 
     run_after([](CustomApiEndpoint& endpoint) {
+        endpoint.thinking_level = "custom";
         endpoint.thinking_level_name = "low";
         endpoint.thinking_level_choose_folder = "high";
     });
@@ -2017,11 +2018,12 @@ TEST_CASE("Rejected scans are uploaded again only when the level for reading con
     run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level_read_content = "low"; });
     CHECK(scan.server.requests.size() == 2);
 
-    run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level = "high"; });
+    // A general level overrides the group levels; the same level for reading content is no change.
+    run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level = "low"; });
     CHECK(scan.server.requests.size() == 2);
 
     scan.answer_pages(QStringLiteral("Data retention agreement"));
-    const auto read = run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level_read_content = "medium"; });
+    const auto read = run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level = "medium"; });
     CHECK(scan.server.requests.size() == 4);
     REQUIRE(read.review.size() == 1);
     CHECK(read.review.front().suggested_name == "privacy_policy.pdf");

@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 点击“确定”启用此设置，或点击“取消”使其保持禁用状态。</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>与连接相同</translation>
+            <source>Custom</source>
+            <translation>自定义</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

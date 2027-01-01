@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Bu ayarı etkinleştirmek için Tamam’a, devre dışı bırakmak için İptal’e tıklayın.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Bağlantıyla aynı</translation>
+            <source>Custom</source>
+            <translation>Özel</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

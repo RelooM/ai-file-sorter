@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Klikk på OK for å aktivere innstillingen eller Avbryt for å la den være deaktivert.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Samme som tilkoblingen</translation>
+            <source>Custom</source>
+            <translation>Egendefinert</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Smelltu á Í lagi til að virkja þessa stillingu eða Hætta við til að hafa hana áfram óvirka.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Sama og tengingin</translation>
+            <source>Custom</source>
+            <translation>Sérsniðið</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

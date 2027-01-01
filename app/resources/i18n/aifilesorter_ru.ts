@@ -668,8 +668,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 Нажмите OK, чтобы включить эту настройку, или Отмена, чтобы оставить её отключённой.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Как в подключении</translation>
+            <source>Custom</source>
+            <translation>Пользовательский</translation>
         </message>
         <message>
             <source>Thinking: read content</source>

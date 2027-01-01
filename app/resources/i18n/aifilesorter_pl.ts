@@ -666,8 +666,8 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
             <translation>Gdy to połączenie jest wybrane do analizy obrazów, zeskanowane obrazy zostaną wysłane do skonfigurowanego serwera API w celu przetworzenia.\n\nKliknij OK, aby włączyć to ustawienie, lub Anuluj, aby pozostawić je wyłączone.</translation>
         </message>
         <message>
-            <source>Same as connection</source>
-            <translation>Jak w połączeniu</translation>
+            <source>Custom</source>
+            <translation>Niestandardowy</translation>
         </message>
         <message>
             <source>Thinking: read content</source>
