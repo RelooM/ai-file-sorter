@@ -3903,6 +3903,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>“मौजूदा फ़ोल्डर संरचना का उपयोग करें” वाली छँटाई पर लागू होता है। इस सीमा से अधिक फ़ोल्डर अनदेखे कर दिए जाते हैं, सबसे गहरे फ़ोल्डरों से शुरू करके। अधिक मान होने पर हर नई फ़ाइल में अधिक समय लगता है।</translation>
         </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>प्रति अनुरोध फ़ोल्डर</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>“मौजूदा फ़ोल्डर संरचना का उपयोग करें” वाली छँटाई पर लागू होता है। मॉडल एक अनुरोध में कितने मौजूदा फ़ोल्डरों की तुलना करता है। अधिक मान होने पर प्रति फ़ाइल कम अनुरोध लगते हैं, लेकिन प्रॉम्प्ट लंबे होते हैं, पर्याप्त कॉन्टेक्स्ट वाला मॉडल चाहिए और चयन कम सटीक हो सकता है।</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

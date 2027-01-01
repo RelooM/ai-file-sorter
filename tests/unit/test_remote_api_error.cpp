@@ -83,6 +83,21 @@ TEST_CASE("Remote API context limits request document chunking without masking o
         R"({"error":{"message":"Input token count exceeds per-minute quota"}})", "", nullptr), BackoffError);
 }
 
+TEST_CASE("llama.cpp server context overflow asks for a smaller request", "[document-budget][folders-per-request]")
+{
+    for (const auto* payload : {
+        R"({"error":{"code":400,"message":"request (9000 tokens) exceeds the available context size (8192 tokens), try increasing it","type":"exceed_context_size_error","n_prompt_tokens":9000,"n_ctx":8192}})",
+        R"({"error":{"code":400,"message":"input (9000 tokens) is larger than the max context size (8192 tokens). skipping","type":"exceed_context_size_error","n_prompt_tokens":9000,"n_ctx":8192}})",
+        R"({"error":{"message":"The request exceeds the available context size, try increasing it"}})"
+    }) {
+        CAPTURE(payload);
+        CHECK_THROWS_AS(RemoteApiError::throw_for_http_error("Provider", 400, payload, "", nullptr), PromptBudgetError);
+    }
+    CHECK_THROWS_AS(RemoteApiError::throw_for_http_error("Provider", 400,
+        R"({"error":{"code":400,"message":"Bad request","type":"invalid_request_error"}})", "", nullptr),
+        RejectedRequestError);
+}
+
 TEST_CASE("RemoteApiError separates refused requests from temporary failures", "[scanned-pdf]")
 {
     const auto rejected = [](long status, const char* payload) {

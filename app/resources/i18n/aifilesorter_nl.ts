@@ -3903,6 +3903,14 @@ Werk bij om door te gaan. Als u ervoor kiest af te sluiten, wordt de toepassing 
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Geldt voor sorteren met ‘Bestaande mapstructuur gebruiken’. Mappen boven deze limiet worden genegeerd, te beginnen met de diepste. Hogere waarden maken de verwerking van elk nieuw bestand trager.</translation>
         </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Mappen per verzoek</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Geldt voor sorteren met ‘Bestaande mapstructuur gebruiken’. Hoeveel bestaande mappen het model in één verzoek vergelijkt. Hogere waarden betekenen minder verzoeken per bestand maar langere prompts, vereisen een model met voldoende context en kunnen de keuze minder nauwkeurig maken.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

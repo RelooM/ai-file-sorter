@@ -3903,6 +3903,14 @@ Por favor atualize para continuar. Se escolher sair, a aplicação será encerra
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Aplica-se à ordenação com «Usar estrutura de pastas existente». As pastas para além deste limite são ignoradas, começando pelas mais profundas. Valores mais altos tornam cada novo ficheiro mais lento.</translation>
         </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Pastas por pedido</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Aplica-se à ordenação com «Usar estrutura de pastas existente». Quantas pastas existentes o modelo compara num pedido. Valores mais altos significam menos pedidos por ficheiro, mas instruções mais longas, exigem um modelo com contexto suficiente e podem tornar a escolha menos precisa.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

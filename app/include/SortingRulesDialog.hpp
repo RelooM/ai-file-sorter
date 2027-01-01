@@ -11,7 +11,7 @@ class QSpinBox;
 class QShowEvent;
 class Settings;
 
-/** @brief Hosts sorting controls, filename and new-folder word limits, and the folder reading limit. */
+/** @brief Hosts sorting controls, filename and new-folder word limits, and the folder limits. */
 class SortingRulesDialog final : public QDialog {
     Q_DECLARE_TR_FUNCTIONS(SortingRulesDialog)
 
@@ -63,4 +63,6 @@ private:
     QSlider* subfolder_slider_{nullptr};
     QLabel* scan_limit_label_{nullptr};
     QSpinBox* scan_limit_spin_{nullptr};
+    QLabel* per_request_label_{nullptr};
+    QSpinBox* per_request_spin_{nullptr};
 };

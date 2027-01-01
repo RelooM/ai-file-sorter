@@ -11,6 +11,7 @@
 #include "FolderTreeSelectionContract.hpp"
 #include "FolderPurposeMetadata.hpp"
 #include "ILLMClient.hpp"
+#include "LLMClient.hpp"
 #include "LLMErrors.hpp"
 #include "JohnnyDecimalValidator.hpp"
 #include "LocalFsProvider.hpp"
@@ -238,6 +239,107 @@ TEST_CASE("Folder routing offers as many folders as the configured limit", "[fol
         REQUIRE(result.size() == 1);
         CHECK(result.front().target_folder_relative_path == "Finanzen/Auto");
     }
+}
+
+TEST_CASE("Folder routing compares as many folders per request as configured", "[folders-per-request][content-routing]")
+{
+    TempDir config, source, archive;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_use_consistency_hints(false);
+    settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    settings.set_sort_folder(source.path().string());
+    settings.set_destination_folder(archive.path().string());
+    for (int i = 0; i < 40; ++i) {
+        std::filesystem::create_directory(archive.path() / ("Item " + std::to_string(100 + i)));
+    }
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const auto requests = std::make_shared<std::vector<Request>>();
+    const auto factory = [requests] {
+        return std::make_unique<RoutingLLM>(requests, [](const Request& request) {
+            if (request.context.find(FolderTreeCatalog::kPromptMarker) == std::string::npos) {
+                return std::string("Finance : Car");
+            }
+            return std::string(request.context.find("\nItem 139\n") == std::string::npos
+                ? R"({"targetFolder":null,"createFolder":false})"
+                : R"({"targetFolder":"Item 139","createFolder":false})");
+        });
+    };
+    const auto comparisons = [&] {
+        return std::count_if(requests->begin(), requests->end(), [](const Request& request) {
+            return request.context.find(FolderTreeCatalog::kPromptMarker) != std::string::npos;
+        });
+    };
+    const auto sort = [&](const std::string& name) {
+        std::atomic<bool> stop{false};
+        const auto result = service.categorize_entries(
+            {{(source.path() / name).string(), name, FileType::File}}, true, stop,
+            {}, {}, {}, {}, factory);
+        REQUIRE(result.size() == 1);
+        CHECK(result.front().target_folder_relative_path == "Item 139");
+    };
+    settings.set_folders_per_request(16);
+    sort("first.txt");
+    const auto split = comparisons();
+    CHECK(split > 1);
+    settings.set_folders_per_request(40);
+    requests->clear();
+    sort("second.txt");
+    CHECK(comparisons() == 1);
+    // The saved route stays valid when only the group size changes.
+    settings.set_folders_per_request(16);
+    requests->clear();
+    sort("second.txt");
+    CHECK(comparisons() == 0);
+}
+
+TEST_CASE("Folder routing splits the folder list after a llama.cpp context overflow", "[folders-per-request][content-routing]")
+{
+    QtAppContext qt;
+    TempDir config, source, archive;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", config.path().string());
+    Settings settings;
+    settings.set_use_consistency_hints(false);
+    settings.set_sorting_mode(SortingMode::ExistingFolderTree);
+    settings.set_sort_folder(source.path().string());
+    settings.set_destination_folder(archive.path().string());
+    settings.set_folders_per_request(20000);
+    for (int i = 0; i < 40; ++i) {
+        std::filesystem::create_directory(archive.path() / ("Item " + std::to_string(100 + i)));
+    }
+    ChatCompletionTestServer server;
+    CustomApiEndpoint endpoint{"llama", "llama.cpp server", "", server.url(), "", "test-model"};
+    endpoint.id = settings.upsert_custom_api_endpoint(endpoint);
+    settings.set_llm_choice(LLMChoice::Remote_Custom);
+    settings.set_active_custom_api_id(endpoint.id);
+    int overflows = 0;
+    server.respond = [&](const ChatCompletionTestServer::Request& request) {
+        const auto body = QJsonDocument(request.json).toJson(QJsonDocument::Compact);
+        const auto has = [&](const char* text) { return body.contains(text); };
+        if (!has("Item 1")) return ChatCompletionTestServer::answer(QStringLiteral("Finance : Car"));
+        if (has("Item 100") && has("Item 139")) {
+            ++overflows;
+            return ChatCompletionTestServer::Reply{400,
+                R"({"error":{"code":400,"message":"request (9000 tokens) exceeds the available context size (8192 tokens), try increasing it","type":"exceed_context_size_error","n_prompt_tokens":9000,"n_ctx":8192}})",
+                {}};
+        }
+        return ChatCompletionTestServer::answer(has("Item 139")
+            ? QStringLiteral(R"({"targetFolder":"Item 139","createFolder":false})")
+            : QStringLiteral(R"({"targetFolder":null,"createFolder":false})"));
+    };
+    DatabaseManager database(settings.get_config_dir());
+    CategorizationService service(settings, database, nullptr);
+    const auto factory = [&] { return std::make_unique<LLMClient>(endpoint); };
+    std::atomic<bool> stop{false};
+    const auto result = server.run([&] {
+        return service.categorize_entries(
+            {{(source.path() / "order.txt").string(), "order.txt", FileType::File}}, true, stop,
+            {}, {}, {}, {}, factory);
+    });
+    CHECK(overflows == 1);
+    REQUIRE(result.size() == 1);
+    CHECK(result.front().target_folder_relative_path == "Item 139");
 }
 
 TEST_CASE("Existing-folder sorting ignores saved category whitelists", "[content-routing][whitelist-mode]")

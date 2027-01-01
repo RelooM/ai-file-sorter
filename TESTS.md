@@ -414,6 +414,14 @@ Destination folder limit (`[folder-scan-limit]`):
 
 Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folder-scan-limit]"`.
 
+Folders per request (`[folders-per-request]`):
+- `test_folder_tree_llm_router.cpp`: a high limit compares all folders in one request and a low one splits them; the default of 128 sends the same requests as before; a new folder request that does not fit is retried with the shallowest folders, without using up the corrective retry, and replies are still read against all folders.
+- `test_remote_api_error.cpp`: llama.cpp server context overflow replies ask for a smaller request; other HTTP 400 replies stay refused.
+- `test_sorting_rules.cpp`: **Folders per request** defaults to 128, persists within 16 to 20000, uses the default for missing or malformed values, and is mirrored by the dialog's spin box.
+- `test_content_context_routing.cpp`: routing uses the configured group size and keeps saved routes when it changes; a context overflow from a loopback server splits the list and still finds the destination.
+
+Run `QT_QPA_PLATFORM=offscreen ./build-tests/ai_file_sorter_tests "[folders-per-request]"`.
+
 `tests/unit/test_sorting_rules.cpp` covers:
 - `Filename word limits default independently and persist within bounds`: image and
   document limits default to three, persist separately, and clamp invalid values

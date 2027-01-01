@@ -92,6 +92,7 @@ This is a fork of [hyperfield/ai-file-sorter](https://github.com/hyperfield/ai-f
 - Saved categories and names are protected when a later run fails, is stopped or analyzes a file again.
 - A [word limit for new folder and subfolder names](#sorting-modes-and-destinations).
 - Existing-folder sorting reads up to 5000 destination folders instead of 500, and the limit can be changed with **Maximum folders to read** in **Sorting rules...**.
+- A [**Folders per request**](#sorting-modes-and-destinations) setting for how many existing folders are compared in one model request.
 - A fix for [building on Windows](#windows) against the precompiled llama.cpp libraries.
 
 Details are in the [changelog](CHANGELOG.md#unreleased). This fork provides no builds or releases: the download links and release badges in this README point to upstream, whose releases do not contain these additions. To use them, build from source.
@@ -271,9 +272,20 @@ The app reads up to 5000 destination folders, level by level. Change this with
 destination holds more, the deepest folders are left out and the analysis says so.
 Folders that were left out are not offered for new files. A higher limit makes each
 new file slower, because the folders are read for every file and the model compares
-them in groups of at most 128, so more folders mean more model requests. Asking for
-a new folder sends the whole list at once, which a model with a small context window
-may not accept.
+them in groups, so more folders mean more model requests.
+
+**Folders per request** in **Sorting rules...** sets the size of these groups (128 by
+default, 16 to 20000). A higher value means fewer requests per file but longer
+prompts. It needs a model with enough context, and the model may choose less
+accurately from a long list. Some servers shorten an oversized request without
+saying so, which hides folders from the model, so check the context size the server
+uses. If the server reports that a request does not fit its
+context, the list is split in halves and compared again. A longer request can also
+take longer than the request timeout, which is not split; raise the connection's
+**Request timeout** in that case. Asking for a new folder sends the whole list at
+once. If that does not fit, it is retried with half as many folders, keeping the
+ones closest to the destination root. Saved results stay valid when you change
+this setting.
 
 ### Folder structures and plugins
 

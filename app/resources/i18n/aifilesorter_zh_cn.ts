@@ -3901,6 +3901,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>适用于“使用现有文件夹结构”排序。超出此上限的文件夹会从层级最深的开始忽略。数值越高，处理每个新文件越慢。</translation>
         </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>每个请求的文件夹数</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>适用于“使用现有文件夹结构”排序。模型在一个请求中比较的现有文件夹数量。数值越高，每个文件所需的请求越少，但提示词越长，需要上下文足够大的模型，并且选择的准确性可能降低。</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

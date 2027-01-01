@@ -10,10 +10,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QString>
+#include <vector>
 
 namespace {
-// Bound remote comparisons, but let measured token budgets split smaller local catalogs only when needed.
-constexpr std::size_t kComparisonFolderLimit = 128;
 constexpr int kResponseAttempts = 2;
 using Decision = FolderTreeSelectionContract::Decision;
 using Outcome = FolderTreeSelectionContract::Outcome;
@@ -63,7 +62,9 @@ struct Comparison {
                      const std::string& reconsideration = {}) const
     {
         if (entries.empty()) return {Outcome::NoMatch, {}};
-        if (entries.size() <= kComparisonFolderLimit) {
+        // Bound each request by the configured group size (never below the two finalists);
+        // measured token budgets split further only when needed.
+        if (entries.size() <= static_cast<std::size_t>(std::max(options.folders_per_request, 2))) {
             try {
                 return ask_existing(entries, reconsideration);
             } catch (const PromptBudgetError&) {
@@ -156,10 +157,10 @@ struct Comparison {
         return FolderTreeCatalog::resolve_target_path(path, catalog, true).value_or(selection);
     }
 
-    std::optional<FolderTreeCatalog::Selection> propose() const
+    std::string proposal_context(std::span<const FolderTreeCatalog::Entry> candidates) const
     {
         auto context = FolderTreeCatalog::build_candidate_prompt_context(
-            catalog, catalog.entries(), true, category, subcategory, profiles);
+            catalog, candidates, true, category, subcategory, profiles);
         context += FolderTreeSelectionContract::proposal_instruction();
         if (!options.new_folder_language.empty()) {
             context += "\nNew folder language:\n"
@@ -169,18 +170,40 @@ struct Comparison {
         }
         context += new_folder_limit_instruction();
         if (options.compare_purpose) context += FolderTreeSelectionContract::purpose_comparison_instruction();
+        return context;
+    }
+
+    std::optional<FolderTreeCatalog::Selection> propose() const
+    {
+        std::vector<FolderTreeCatalog::Entry> candidates = catalog.entries();
+        auto context = proposal_context(candidates);
+        std::string corrections;
         const auto constraint = FolderTreeSelectionContract::proposal_constraint();
-        for (int attempt = 0; attempt < kResponseAttempts; ++attempt) {
-            auto selected = FolderTreeSelectionContract::parse_proposal(request(context, constraint), catalog);
+        for (int attempt = 0; attempt < kResponseAttempts;) {
+            std::string response;
+            try {
+                response = request(context + corrections, constraint);
+            } catch (const PromptBudgetError&) {
+                if (candidates.size() <= 2) throw;
+                // Only the listing shrinks, deepest folders first; the reply is still read against the full catalog.
+                std::stable_sort(candidates.begin(), candidates.end(), [](const auto& left, const auto& right) {
+                    return left.depth < right.depth;
+                });
+                candidates.resize(candidates.size() / 2);
+                context = proposal_context(candidates);
+                continue;
+            }
+            ++attempt;
+            auto selected = FolderTreeSelectionContract::parse_proposal(response, catalog);
             if (selected && selected->exists && options.verify_existing_proposals) {
                 return reconsider(selected->relative_path);
             }
             if (selected && !selected->exists) selected = shorten_new_segments(*selected);
             if (selected && validate) selected = validate(*selected);
             if (selected) return selected;
-            context += "\nInvalid proposal: return exactly targetFolder as a nonempty new relative path "
-                       "and createFolder:true. Follow the existing parent names and numbering conventions. "
-                       "Do not return null, an existing folder, or an altered existing parent path.\n";
+            corrections += "\nInvalid proposal: return exactly targetFolder as a nonempty new relative path "
+                           "and createFolder:true. Follow the existing parent names and numbering conventions. "
+                           "Do not return null, an existing folder, or an altered existing parent path.\n";
         }
         return std::nullopt;
     }

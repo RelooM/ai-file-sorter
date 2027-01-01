@@ -3903,6 +3903,14 @@ Please update to continue. If you choose to quit, the application will close.</s
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Застосовується до сортування «Використовувати наявну структуру тек». Теки понад це обмеження ігноруються, починаючи з найглибших. Що більше значення, то повільніше обробляється кожен новий файл.</translation>
         </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Тек на один запит</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Застосовується до сортування «Використовувати наявну структуру тек». Скільки наявних тек модель порівнює в одному запиті. Що більше значення, то менше запитів на файл, але довші підказки; потрібна модель із достатнім контекстом, а вибір може стати менш точним.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>

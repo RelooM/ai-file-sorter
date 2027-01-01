@@ -101,6 +101,39 @@ TEST_CASE("Folder scan limit defaults to 5000 and persists within bounds", "[sor
     CHECK(load_stored(1200) == 1200);
 }
 
+TEST_CASE("Folders per request defaults to 128 and persists within bounds", "[sorting-rules][folders-per-request]")
+{
+    TempDir temp;
+    EnvVarGuard config_guard("AI_FILE_SORTER_CONFIG_DIR", temp.path().string());
+    Settings settings;
+    CHECK(settings.get_folders_per_request() == 128);
+    settings.set_folders_per_request(750);
+    REQUIRE(settings.save());
+    Settings reloaded;
+    REQUIRE(reloaded.load());
+    CHECK(reloaded.get_folders_per_request() == 750);
+    reloaded.set_folders_per_request(-1);
+    CHECK(reloaded.get_folders_per_request() == 16);
+    reloaded.set_folders_per_request(1000000);
+    CHECK(reloaded.get_folders_per_request() == 20000);
+
+    const auto path = std::filesystem::path(settings.get_config_dir()) / "config.ini";
+    const auto load_stored = [&](const QVariant& value) {
+        QSettings config(QString::fromStdString(path.string()), QSettings::IniFormat);
+        if (value.isValid()) config.setValue(QStringLiteral("Settings/FoldersPerRequest"), value);
+        else config.remove(QStringLiteral("Settings/FoldersPerRequest"));
+        config.sync();
+        Settings loaded;
+        REQUIRE(loaded.load());
+        return loaded.get_folders_per_request();
+    };
+    CHECK(load_stored(QStringLiteral("not-a-number")) == 128);
+    CHECK(load_stored(QVariant()) == 128);
+    CHECK(load_stored(5) == 16);
+    CHECK(load_stored(99999) == 20000);
+    CHECK(load_stored(718) == 718);
+}
+
 TEST_CASE("Image filename prompts and cleanup honor three through six words", "[sorting-rules]")
 {
     const int words = GENERATE(3, 4, 5, 6);
@@ -158,6 +191,7 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     stored.set_document_filename_words(4);
     stored.set_folder_words(2);
     stored.set_max_scanned_folders(700);
+    stored.set_folders_per_request(300);
     REQUIRE(stored.save());
     Settings settings;
     MainApp window(settings, false);
@@ -223,6 +257,15 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     CHECK(scan_limit->toolTip().contains(QStringLiteral("Use existing folder structure")));
     scan_limit->setValue(900);
     CHECK(settings.get_max_scanned_folders() == 900);
+    auto* per_request = dialog->findChild<QSpinBox*>(QStringLiteral("foldersPerRequestSpinBox"));
+    REQUIRE(per_request);
+    CHECK(per_request->minimum() == 16);
+    CHECK(per_request->maximum() == 20000);
+    CHECK(per_request->value() == 300);
+    CHECK(shows(QStringLiteral("Folders per request")));
+    CHECK(per_request->toolTip().contains(QStringLiteral("one request")));
+    per_request->setValue(718);
+    CHECK(settings.get_folders_per_request() == 718);
     dialog->close();
     Settings reloaded;
     REQUIRE(reloaded.load());
@@ -231,7 +274,9 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     CHECK(reloaded.get_folder_words() == 1);
     CHECK(reloaded.get_subfolder_words() == 5);
     CHECK(reloaded.get_max_scanned_folders() == 900);
+    CHECK(reloaded.get_folders_per_request() == 718);
     settings.set_max_scanned_folders(1100);
+    settings.set_folders_per_request(64);
     settings.set_document_filename_words(5);
     settings.set_folder_words(0);
     settings.set_subfolder_words(3);
@@ -243,6 +288,7 @@ TEST_CASE("Sorting rules opens from both entry points and retains existing contr
     CHECK(folders->value() == 0);
     CHECK(subfolders->value() == 3);
     CHECK(scan_limit->value() == 1100);
+    CHECK(per_request->value() == 64);
     CHECK(shows(QStringLiteral("No limit")));
     CHECK(shows(QStringLiteral("3 words")));
     dialog->close();

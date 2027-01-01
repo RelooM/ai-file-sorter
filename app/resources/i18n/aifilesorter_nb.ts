@@ -3901,6 +3901,14 @@ Oppdater for å fortsette. Hvis du velger å avslutte, lukkes applikasjonen.</tr
             <source>Applies to &quot;Use existing folder structure&quot; sorting. Folders beyond this limit are ignored, starting with the deepest ones. Higher values make each new file slower.</source>
             <translation>Gjelder sortering med «Bruk eksisterende mappestruktur». Mapper utover denne grensen ignoreres, de dypeste først. Høyere verdier gjør hver ny fil tregere å behandle.</translation>
         </message>
+        <message>
+            <source>Folders per request</source>
+            <translation>Mapper per forespørsel</translation>
+        </message>
+        <message>
+            <source>Applies to &quot;Use existing folder structure&quot; sorting. How many existing folders the model compares in one request. Higher values mean fewer requests per file but longer prompts, need a model with enough context and may make the choice less accurate.</source>
+            <translation>Gjelder sortering med «Bruk eksisterende mappestruktur». Hvor mange eksisterende mapper modellen sammenligner i én forespørsel. Høyere verdier gir færre forespørsler per fil, men lengre ledetekster, krever en modell med nok kontekst og kan gjøre valget mindre nøyaktig.</translation>
+        </message>
     </context>
     <context>
         <name>StoragePluginDialog</name>
