@@ -89,6 +89,7 @@ This is a fork of [hyperfield/ai-file-sorter](https://github.com/hyperfield/ai-f
 - A **Custom** thinking level with separate levels for reading content, naming and choosing folders.
 - [Reading scanned PDFs](#image-analysis-visual-llm) that have no embedded text, by having a vision-capable API connection transcribe their first pages.
 - New subfolders suggested in existing-folder mode are named in your [category language](#category-language-selection).
+- Filenames for documents, and for pictures analyzed by an API vision connection, are written directly in your [category language](#category-language-selection) instead of being translated from English.
 - Saved categories and names are protected when a later run fails, is stopped or analyzes a file again.
 - A [word limit for new folder and subfolder names](#sorting-modes-and-destinations).
 - Existing-folder sorting reads up to 5000 destination folders instead of 500, and the limit can be changed with **Maximum folders to read** in **Sorting rules...**.
