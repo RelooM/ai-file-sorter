@@ -9,6 +9,7 @@
 - Fixed saved categories being erased when a file's content was analyzed again and sorting it then failed or was stopped, or when only filenames were being suggested.
 - Use thinking models with custom API connections: set a **Thinking budget** and a **Request timeout** per connection, so answers are no longer crowded out by thinking or cut off while the model is still working. Both are off by default.
 - Choose a **Thinking level** (Default, Off, Low, Medium or High) per custom API connection, including turning thinking off.
+- Give reading content, naming and choosing folders their own thinking level on a custom API connection. Each follows the connection's **Thinking level** unless you change it.
 - Sort scanned PDFs that have no embedded text: with a vision-capable API connection selected as the visual model, their first 3 pages are sent to that server to be read. This happens even while picture analysis is turned off, if such a connection is still selected as the visual model. Scans that failed with **No extractable text** are tried again; names and categories you saved are kept, also after you change the text model and for files waiting for a new folder.
 
 ## [2.1.2] - 2026-12-07

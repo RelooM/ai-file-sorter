@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Нажмите OK, чтобы включить эту настройку, или Отмена, чтобы оставить её отключённой.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Как в подключении</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Уровень рассуждений: чтение содержимого</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Уровень рассуждений: названия</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Уровень рассуждений: выбор папки</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Используется для сводок документов, включая предлагаемые имена файлов, описаний изображений и отсканированных страниц.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Используется для категорий, переводов и имён файлов изображений.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Используется для сравнения существующих папок и предложения новых при сортировке в существующую структуру папок.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

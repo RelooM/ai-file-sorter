@@ -1986,6 +1986,47 @@ TEST_CASE("Rejected scans are uploaded again only after the connection changes",
     CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
 }
 
+TEST_CASE("Rejected scans are uploaded again only when the level for reading content changes",
+          "[content-routing][scanned-pdf][thinking-level]")
+{
+    const bool rename_only = GENERATE(false, true);
+    CAPTURE(rename_only);
+    ScanFixture scan(rename_only);
+    scan.use_api_visual_model();
+    scan.server.respond = [](const auto&) -> ChatCompletionTestServer::Reply {
+        return {400, R"({"error":{"message":"image input is not supported"}})"};
+    };
+    const auto run_after = [&](auto change) {
+        auto endpoint = scan.settings.find_custom_api_endpoint(scan.endpoint_id);
+        change(endpoint);
+        scan.settings.upsert_custom_api_endpoint(endpoint);
+        const auto result = scan.run();
+        INFO(result.result.error_message);
+        REQUIRE(result.result.status == AnalysisRunStatus::Completed);
+        return result;
+    };
+    run_after([](CustomApiEndpoint&) {});
+    REQUIRE(scan.server.requests.size() == 1);
+
+    run_after([](CustomApiEndpoint& endpoint) {
+        endpoint.thinking_level_name = "low";
+        endpoint.thinking_level_choose_folder = "high";
+    });
+    CHECK(scan.server.requests.size() == 1);
+
+    run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level_read_content = "low"; });
+    CHECK(scan.server.requests.size() == 2);
+
+    run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level = "high"; });
+    CHECK(scan.server.requests.size() == 2);
+
+    scan.answer_pages(QStringLiteral("Data retention agreement"));
+    const auto read = run_after([](CustomApiEndpoint& endpoint) { endpoint.thinking_level_read_content = "medium"; });
+    CHECK(scan.server.requests.size() == 4);
+    REQUIRE(read.review.size() == 1);
+    CHECK(read.review.front().suggested_name == "privacy_policy.pdf");
+}
+
 TEST_CASE("Rate limits and request timeouts keep a scan retryable", "[content-routing][scanned-pdf]")
 {
     const int status = GENERATE(408, 429);

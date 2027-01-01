@@ -66,6 +66,12 @@ Each connection is stored in its own `[CustomApi_<id>]` section of
 - `ThinkingLevel` - sent as `reasoning_effort`: `none`, `low`, `medium` or
   `high`. Empty (the default) or any other value sends nothing. With `none`,
   the thinking budget is not sent and `max_tokens` limits are not raised.
+- `ThinkingLevelReadContent`, `ThinkingLevelName`, `ThinkingLevelChooseFolder` -
+  replace `ThinkingLevel` for one kind of request, with the same values and
+  rules: document summaries, image descriptions and scanned pages; categories,
+  translations and image filenames; and choosing folders with **Use existing
+  folder structure**. Empty (the default) or any other value follows
+  `ThinkingLevel`.
 - `RequestTimeoutSeconds` - the per-reply limit described above.
 - `ThinkingBudgetTokens` (0-131072) - sent as `reasoning_budget_tokens`; any
   `max_tokens` limit is raised to leave separate room for the answer.

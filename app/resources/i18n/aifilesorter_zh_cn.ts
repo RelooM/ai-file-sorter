@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 点击“确定”启用此设置，或点击“取消”使其保持禁用状态。</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>与连接相同</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>思考级别：读取内容</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>思考级别：命名</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>思考级别：选择文件夹</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>用于文档摘要（包括建议的文件名）、图片描述和扫描页面。</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>用于类别、翻译和图片文件名。</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>用于在按现有文件夹结构排序时比较现有文件夹并建议新文件夹。</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

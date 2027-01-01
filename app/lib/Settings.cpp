@@ -675,10 +675,15 @@ void Settings::load_custom_api_settings()
             parse_int_or(config.getValue(section, "ThinkingBudgetTokens", "0"), 0), 0, kMaxThinkingBudgetTokens);
         entry.request_timeout_seconds = std::clamp(
             parse_int_or(config.getValue(section, "RequestTimeoutSeconds", "0"), 0), 0, kMaxApiRequestTimeoutSeconds);
-        const auto level = config.getValue(section, "ThinkingLevel", "");
-        if (level == "none" || level == "low" || level == "medium" || level == "high") {
-            entry.thinking_level = level;
-        }
+        const auto load_thinking_level = [&](const char* key) -> std::string {
+            const auto level = config.getValue(section, key, "");
+            const bool known = level == "none" || level == "low" || level == "medium" || level == "high";
+            return known ? level : std::string();
+        };
+        entry.thinking_level = load_thinking_level("ThinkingLevel");
+        entry.thinking_level_read_content = load_thinking_level("ThinkingLevelReadContent");
+        entry.thinking_level_name = load_thinking_level("ThinkingLevelName");
+        entry.thinking_level_choose_folder = load_thinking_level("ThinkingLevelChooseFolder");
         entry.name = trim_copy(entry.name);
         entry.description = trim_copy(entry.description);
         entry.base_url = trim_copy(entry.base_url);
@@ -847,6 +852,9 @@ void Settings::save_custom_api_endpoints()
         config.setValue(section, "ThinkingBudgetTokens", std::to_string(entry.thinking_budget_tokens));
         config.setValue(section, "RequestTimeoutSeconds", std::to_string(entry.request_timeout_seconds));
         config.setValue(section, "ThinkingLevel", entry.thinking_level);
+        config.setValue(section, "ThinkingLevelReadContent", entry.thinking_level_read_content);
+        config.setValue(section, "ThinkingLevelName", entry.thinking_level_name);
+        config.setValue(section, "ThinkingLevelChooseFolder", entry.thinking_level_choose_folder);
     }
     config.setValue(api_section, "CustomApiIds", join_list(ids));
 }

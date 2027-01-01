@@ -70,6 +70,24 @@ void CustomApiDialog::setup_ui()
     thinking_level_combo->addItem(tr("High"), QStringLiteral("high"));
     thinking_level_combo->setToolTip(tr("Sent as reasoning_effort. Off turns thinking off. With Low, Medium or High, set a thinking budget so thinking leaves room for the answer. Leave at Default if the server does not support it."));
     form->addRow(tr("Thinking level"), thinking_level_combo);
+    const auto add_override = [&](const char* object_name, const QString& label, const QString& tool_tip) {
+        auto* combo = new QComboBox(this);
+        combo->setObjectName(QLatin1String(object_name));
+        combo->addItem(tr("Same as connection"), QString());
+        combo->addItem(tr("Off"), QStringLiteral("none"));
+        combo->addItem(tr("Low"), QStringLiteral("low"));
+        combo->addItem(tr("Medium"), QStringLiteral("medium"));
+        combo->addItem(tr("High"), QStringLiteral("high"));
+        combo->setToolTip(tool_tip);
+        form->addRow(label, combo);
+        return combo;
+    };
+    thinking_read_content_combo = add_override("apiThinkingReadContent", tr("Thinking: read content"),
+        tr("Used for document summaries, including their suggested filenames, image descriptions and scanned pages."));
+    thinking_name_combo = add_override("apiThinkingName", tr("Thinking: name"),
+        tr("Used for categories, translations and image filenames."));
+    thinking_choose_folder_combo = add_override("apiThinkingChooseFolder", tr("Thinking: choose folder"),
+        tr("Used to compare existing folders and suggest new ones when sorting into an existing folder structure."));
     thinking_budget_spin = new QSpinBox(this);
     thinking_budget_spin->setObjectName(QStringLiteral("apiThinkingBudget"));
     thinking_budget_spin->setRange(0, kMaxThinkingBudgetTokens);
@@ -109,9 +127,10 @@ void CustomApiDialog::wire_signals()
     connect(name_edit, &QLineEdit::textChanged, this, &CustomApiDialog::validate_inputs);
     connect(base_url_edit, &QLineEdit::textChanged, this, &CustomApiDialog::validate_inputs);
     connect(model_edit, &QLineEdit::textChanged, this, &CustomApiDialog::validate_inputs);
-    connect(thinking_level_combo, &QComboBox::currentIndexChanged, this, [this]() {
-        thinking_budget_spin->setEnabled(thinking_level_combo->currentData().toString() != QStringLiteral("none"));
-    });
+    for (auto* combo : {thinking_level_combo, thinking_read_content_combo, thinking_name_combo,
+                        thinking_choose_folder_combo}) {
+        connect(combo, &QComboBox::currentIndexChanged, this, [this]() { update_thinking_budget_enabled(); });
+    }
     connect(image_analysis_checkbox, &QCheckBox::clicked, this, [this](bool checked) {
         if (checked && !confirm_image_upload()) {
             image_analysis_checkbox->setChecked(false);
@@ -147,8 +166,13 @@ void CustomApiDialog::apply_existing(const CustomApiEndpoint& existing)
     model_edit->setText(QString::fromStdString(existing.model));
     api_key_edit->setText(QString::fromStdString(existing.api_key));
     image_analysis_checkbox->setChecked(existing.image_analysis_enabled);
-    thinking_level_combo->setCurrentIndex(
-        std::max(0, thinking_level_combo->findData(QString::fromStdString(existing.thinking_level))));
+    const auto select_level = [](QComboBox* combo, const std::string& level) {
+        combo->setCurrentIndex(std::max(0, combo->findData(QString::fromStdString(level))));
+    };
+    select_level(thinking_level_combo, existing.thinking_level);
+    select_level(thinking_read_content_combo, existing.thinking_level_read_content);
+    select_level(thinking_name_combo, existing.thinking_level_name);
+    select_level(thinking_choose_folder_combo, existing.thinking_level_choose_folder);
     thinking_budget_spin->setValue(existing.thinking_budget_tokens);
     request_timeout_spin->setValue(existing.request_timeout_seconds);
     validate_inputs();
@@ -164,6 +188,14 @@ void CustomApiDialog::validate_inputs()
     }
 }
 
+void CustomApiDialog::update_thinking_budget_enabled()
+{
+    const CustomApiEndpoint current = result();
+    const auto thinks = [&](ThinkingGroup group) { return thinking_for(current, group).level != "none"; };
+    thinking_budget_spin->setEnabled(thinks(ThinkingGroup::ReadContent) || thinks(ThinkingGroup::Name) ||
+                                     thinks(ThinkingGroup::ChooseFolder));
+}
+
 CustomApiEndpoint CustomApiDialog::result() const
 {
     CustomApiEndpoint endpoint;
@@ -174,6 +206,9 @@ CustomApiEndpoint CustomApiDialog::result() const
     endpoint.api_key = api_key_edit->text().trimmed().toStdString();
     endpoint.image_analysis_enabled = image_analysis_checkbox->isChecked();
     endpoint.thinking_level = thinking_level_combo->currentData().toString().toStdString();
+    endpoint.thinking_level_read_content = thinking_read_content_combo->currentData().toString().toStdString();
+    endpoint.thinking_level_name = thinking_name_combo->currentData().toString().toStdString();
+    endpoint.thinking_level_choose_folder = thinking_choose_folder_combo->currentData().toString().toStdString();
     endpoint.thinking_budget_tokens = thinking_budget_spin->value();
     endpoint.request_timeout_seconds = request_timeout_spin->value();
     return endpoint;

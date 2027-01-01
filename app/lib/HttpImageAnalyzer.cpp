@@ -54,19 +54,21 @@ std::string image_data_url(const std::filesystem::path& path)
     return png_data_url(image);
 }
 
-std::string request_payload(const CustomApiEndpoint& endpoint, const QJsonValue& content, int max_tokens)
+std::string request_payload(const CustomApiEndpoint& endpoint, ThinkingGroup group, const QJsonValue& content,
+                            int max_tokens)
 {
     const QJsonObject message{{"role", "user"}, {"content", content}};
-    const int budget = endpoint.thinking_level == "none" ? 0 : endpoint.thinking_budget_tokens;
+    const ThinkingSettings thinking = thinking_for(endpoint, group);
     QJsonObject request{{"model", QString::fromStdString(endpoint.model)},
                         {"messages", QJsonArray{message}},
                         {"stream", false},
-                        {"max_tokens", ChatCompletionTransport::output_token_limit(max_tokens, budget)}};
-    if (!endpoint.thinking_level.empty()) {
-        request.insert("reasoning_effort", QString::fromStdString(endpoint.thinking_level));
+                        {"max_tokens",
+                         ChatCompletionTransport::output_token_limit(max_tokens, thinking.budget_tokens)}};
+    if (!thinking.level.empty()) {
+        request.insert("reasoning_effort", QString::fromStdString(thinking.level));
     }
-    if (budget > 0) {
-        request.insert("reasoning_budget_tokens", budget);
+    if (thinking.budget_tokens > 0) {
+        request.insert("reasoning_budget_tokens", thinking.budget_tokens);
     }
     return QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString();
 }
@@ -117,12 +119,14 @@ ImageAnalysisResult HttpImageAnalyzer::analyze(const std::filesystem::path& imag
     }
     const auto content = image_content(kDescriptionPrompt, image_data_url(image_path));
     ImageAnalysisResult result;
-    result.description = transport_.complete(request_payload(endpoint_, content, kDescriptionMaxTokens),
-                                              settings_.should_cancel);
+    result.description = transport_.complete(
+        request_payload(endpoint_, ThinkingGroup::ReadContent, content, kDescriptionMaxTokens),
+        settings_.should_cancel);
     std::string raw_filename;
     try {
-        raw_filename = transport_.complete(request_payload(endpoint_, filename_prompt(result.description,
-            settings_.max_filename_words), kFilenameMaxTokens), settings_.should_cancel);
+        raw_filename = transport_.complete(request_payload(endpoint_, ThinkingGroup::Name,
+            filename_prompt(result.description, settings_.max_filename_words), kFilenameMaxTokens),
+            settings_.should_cancel);
     } catch (const ChatCompletionCancelled&) {
         throw;
     } catch (const std::exception& ex) {
@@ -151,7 +155,8 @@ std::string HttpImageAnalyzer::transcribe_page(const QImage& page)
         throw ChatCompletionCancelled();
     }
     const auto content = image_content(kTranscriptionPrompt, png_data_url(page));
-    auto text = transport_.complete(request_payload(endpoint_, content, kTranscriptionMaxTokens),
-                                    settings_.should_cancel);
+    auto text = transport_.complete(
+        request_payload(endpoint_, ThinkingGroup::ReadContent, content, kTranscriptionMaxTokens),
+        settings_.should_cancel);
     return reports_no_text(text) ? std::string() : text;
 }

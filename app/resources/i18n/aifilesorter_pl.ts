@@ -665,6 +665,34 @@ Nie można tego cofnąć.</translation>
 Click OK to enable this setting or Cancel to leave it disabled.</source>
             <translation>Gdy to połączenie jest wybrane do analizy obrazów, zeskanowane obrazy zostaną wysłane do skonfigurowanego serwera API w celu przetworzenia.\n\nKliknij OK, aby włączyć to ustawienie, lub Anuluj, aby pozostawić je wyłączone.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Jak w połączeniu</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Poziom rozumowania: odczyt treści</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Poziom rozumowania: nazywanie</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Poziom rozumowania: wybór folderu</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Używane do streszczeń dokumentów, w tym proponowanych nazw plików, opisów obrazów i zeskanowanych stron.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Używane do kategorii, tłumaczeń i nazw plików obrazów.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Używane do porównywania istniejących folderów i proponowania nowych przy sortowaniu do istniejącej struktury folderów.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

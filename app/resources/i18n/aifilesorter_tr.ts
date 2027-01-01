@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Bu ayarı etkinleştirmek için Tamam’a, devre dışı bırakmak için İptal’e tıklayın.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Bağlantıyla aynı</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Düşünme düzeyi: içerik okuma</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Düşünme düzeyi: adlandırma</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Düşünme düzeyi: klasör seçme</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Önerilen dosya adları dahil belge özetleri, görüntü açıklamaları ve taranmış sayfalar için kullanılır.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Kategoriler, çeviriler ve görüntü dosyası adları için kullanılır.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Mevcut bir klasör yapısına sıralama yaparken mevcut klasörleri karşılaştırmak ve yenilerini önermek için kullanılır.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

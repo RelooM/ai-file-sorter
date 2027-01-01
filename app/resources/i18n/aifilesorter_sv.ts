@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Klicka på OK för att aktivera inställningen eller Avbryt för att låta den vara inaktiverad.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Samma som anslutningen</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Tänkenivå: läsa innehåll</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Tänkenivå: namnge</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Tänkenivå: välja mapp</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Används för dokumentsammanfattningar, inklusive föreslagna filnamn, bildbeskrivningar och skannade sidor.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Används för kategorier, översättningar och bildfilnamn.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Används för att jämföra befintliga mappar och föreslå nya vid sortering i en befintlig mappstruktur.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

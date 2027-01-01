@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Smelltu á Í lagi til að virkja þessa stillingu eða Hætta við til að hafa hana áfram óvirka.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Sama og tengingin</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Hugsunarstig: lesa efni</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Hugsunarstig: nefna</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Hugsunarstig: velja möppu</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Notað fyrir samantektir skjala, þar á meðal tillögur þeirra að skráarheitum, myndlýsingar og skannaðar síður.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Notað fyrir flokka, þýðingar og heiti myndaskráa.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Notað til að bera saman fyrirliggjandi möppur og stinga upp á nýjum þegar flokkað er í fyrirliggjandi möppuskipulag.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

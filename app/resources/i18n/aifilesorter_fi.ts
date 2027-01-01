@@ -667,6 +667,34 @@ Click OK to enable this setting or Cancel to leave it disabled.</source>
 
 Ota asetus käyttöön valitsemalla OK tai jätä se pois käytöstä valitsemalla Peruuta.</translation>
         </message>
+        <message>
+            <source>Same as connection</source>
+            <translation>Sama kuin yhteydellä</translation>
+        </message>
+        <message>
+            <source>Thinking: read content</source>
+            <translation>Ajattelun taso: sisällön luku</translation>
+        </message>
+        <message>
+            <source>Thinking: name</source>
+            <translation>Ajattelun taso: nimeäminen</translation>
+        </message>
+        <message>
+            <source>Thinking: choose folder</source>
+            <translation>Ajattelun taso: kansion valinta</translation>
+        </message>
+        <message>
+            <source>Used for document summaries, including their suggested filenames, image descriptions and scanned pages.</source>
+            <translation>Käytetään asiakirjojen tiivistelmiin ja niiden ehdotettuihin tiedostonimiin, kuvien kuvauksiin ja skannattuihin sivuihin.</translation>
+        </message>
+        <message>
+            <source>Used for categories, translations and image filenames.</source>
+            <translation>Käytetään luokkiin, käännöksiin ja kuvatiedostojen nimiin.</translation>
+        </message>
+        <message>
+            <source>Used to compare existing folders and suggest new ones when sorting into an existing folder structure.</source>
+            <translation>Käytetään olemassa olevien kansioiden vertaamiseen ja uusien ehdottamiseen, kun lajitellaan olemassa olevaan kansiorakenteeseen.</translation>
+        </message>
     </context>
     <context>
         <name>CustomLLMDialog</name>

@@ -1304,6 +1304,69 @@ TEST_CASE("HeadlessAnalysisCommand sends the saved connection's thinking budget"
     }
 }
 
+TEST_CASE("HeadlessAnalysisCommand sends the name and choose folder thinking levels", "[thinking-level]")
+{
+    QtAppContext qt;
+    ChatCompletionTestServer server;
+    const auto chooses_folder = [](const ChatCompletionTestServer::Request& request) {
+        return QJsonDocument(request.json).toJson().contains("targetFolder");
+    };
+    server.respond = [&](const auto& request) {
+        return ChatCompletionTestServer::answer(chooses_folder(request)
+            ? QStringLiteral(R"({"targetFolder":"Reports","createFolder":false})")
+            : QStringLiteral("Documents : Reports"));
+    };
+    QTemporaryDir dir;
+    QTemporaryDir config_root;
+    REQUIRE(dir.isValid());
+    REQUIRE(config_root.isValid());
+    ScopedEnvironmentVariable config_env("AI_FILE_SORTER_CONFIG_DIR", config_root.path().toUtf8());
+    const auto root = Utils::utf8_to_path(dir.path().toStdString());
+    const auto target = root / "target";
+    const auto destination = root / "destination";
+    REQUIRE(std::filesystem::create_directories(target));
+    REQUIRE(std::filesystem::create_directories(destination / "Reports"));
+    const auto source = make_file_at(target / "notes.txt");
+    Settings settings;
+    settings.set_use_whitelist(false);
+    settings.set_llm_choice(LLMChoice::Remote_Custom);
+    CustomApiEndpoint endpoint{"level-test", "Local thinking server", "", server.url(), "", "thinking-model"};
+    endpoint.thinking_level = "low";
+    endpoint.thinking_level_name = "medium";
+    endpoint.thinking_level_choose_folder = "high";
+    settings.set_active_custom_api_id(settings.upsert_custom_api_endpoint(endpoint));
+    settings.set_analyze_images_by_content(false);
+    settings.set_analyze_documents_by_content(false);
+    settings.set_categorize_files(true);
+    settings.set_categorize_directories(false);
+    REQUIRE(settings.save());
+    HeadlessAnalysisCommand::Options options;
+    options.operation = HeadlessAnalysisCommand::Operation::Categorize;
+    options.paths = {source};
+    options.status_file = root / "status.json";
+    // Headless jobs ignore the app's saved destination, so it arrives as a job setting.
+    options.settings_overrides.sorting_mode = SortingMode::ExistingFolderTree;
+    options.settings_overrides.destination_folder = Utils::path_to_utf8(destination);
+    std::ostringstream out;
+    std::ostringstream err;
+    const int exit_code = server.run([&] {
+        return HeadlessAnalysisCommand::run(options, root / "runtime", out, err);
+    });
+    INFO(err.str());
+    REQUIRE(exit_code == HeadlessAnalysisCommand::Success);
+    int names = 0;
+    int folder_choices = 0;
+    for (const auto& request : server.requests) {
+        const bool choice = chooses_folder(request);
+        ++(choice ? folder_choices : names);
+        CAPTURE(choice);
+        CHECK(request.json.value(QStringLiteral("reasoning_effort")).toString() ==
+              (choice ? QStringLiteral("high") : QStringLiteral("medium")));
+    }
+    CHECK(names > 0);
+    CHECK(folder_choices > 0);
+}
+
 TEST_CASE("HeadlessAnalysisCommand sorts media with independent metadata naming")
 {
     QtAppContext qt;
