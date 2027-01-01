@@ -49,6 +49,11 @@ std::string make_unique_url() {
 
 TEST_CASE("LLMDownloader retries full download after a range error") {
     TempDir tmp;
+    EnvVarGuard home_guard("HOME", tmp.path().string());
+#ifdef _WIN32
+    EnvVarGuard appdata_guard("APPDATA", tmp.path().string());
+    EnvVarGuard localappdata_guard("LOCALAPPDATA", tmp.path().string());
+#endif
     const auto destination = (tmp.path() / "model.bin").string();
     const auto partial_destination = destination + ".part";
 
@@ -203,6 +208,11 @@ TEST_CASE("LLMDownloader keeps final model intact while partial temp download ex
 
 TEST_CASE("LLMDownloader rejects short completed downloads before replacing the final file") {
     TempDir tmp;
+    EnvVarGuard home_guard("HOME", tmp.path().string());
+#ifdef _WIN32
+    EnvVarGuard appdata_guard("APPDATA", tmp.path().string());
+    EnvVarGuard localappdata_guard("LOCALAPPDATA", tmp.path().string());
+#endif
     const auto destination = (tmp.path() / "model.gguf").string();
     const auto partial_destination = destination + ".part";
 
@@ -247,6 +257,11 @@ TEST_CASE("LLMDownloader rejects short completed downloads before replacing the 
 
 TEST_CASE("LLMDownloader rejects invalid GGUF downloads before replacing the final file") {
     TempDir tmp;
+    EnvVarGuard home_guard("HOME", tmp.path().string());
+#ifdef _WIN32
+    EnvVarGuard appdata_guard("APPDATA", tmp.path().string());
+    EnvVarGuard localappdata_guard("LOCALAPPDATA", tmp.path().string());
+#endif
     const auto destination = (tmp.path() / "model.gguf").string();
     const auto partial_destination = destination + ".part";
 
@@ -292,6 +307,11 @@ TEST_CASE("LLMDownloader rejects invalid GGUF downloads before replacing the fin
 
 TEST_CASE("LLMDownloader does not let callers retarget an active download") {
     TempDir tmp;
+    EnvVarGuard home_guard("HOME", tmp.path().string());
+#ifdef _WIN32
+    EnvVarGuard appdata_guard("APPDATA", tmp.path().string());
+    EnvVarGuard localappdata_guard("LOCALAPPDATA", tmp.path().string());
+#endif
     LLMDownloader downloader(make_unique_url());
     LLMDownloader::LLMDownloaderTestAccess::set_download_destination(
         downloader, (tmp.path() / "model.gguf").string());

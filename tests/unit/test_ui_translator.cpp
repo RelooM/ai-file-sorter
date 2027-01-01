@@ -38,6 +38,8 @@ namespace {
 struct UiTranslatorTestHarness {
     EnvVarGuard platform_guard{"QT_QPA_PLATFORM", preferred_qt_test_platform()};
     QtAppContext qt_context{};
+    TempDir config{};
+    EnvVarGuard config_guard{"AI_FILE_SORTER_CONFIG_DIR", config.path().string()};
     Settings settings{};
     QMainWindow window{};
 

@@ -530,6 +530,10 @@ live inference. A live audit validates the boundary at application calls to
 
 ## Unit test catalog
 
+### The real user profile
+
+On Windows, redirecting `APPDATA` or `HOME` does not move the app's config folder; only `AI_FILE_SORTER_CONFIG_DIR` does. Tests that touch settings, logs or model folders point these at a temporary directory themselves, and `test_profile_isolation.cpp` does the same for the whole `ai_file_sorter_tests` run as a fallback.
+
 ### Content evidence and destination routing regressions
 
 Build with `cmake --build build-tests --target ai_file_sorter_tests -j4`.

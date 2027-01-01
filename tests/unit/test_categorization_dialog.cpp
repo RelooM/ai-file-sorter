@@ -579,12 +579,27 @@ TEST_CASE("CategorizationDialog dry run logs preview completion without moved su
 
     TempDir cache_home;
     EnvVarGuard cache_home_guard("XDG_CACHE_HOME", cache_home.path().string());
-
+    EnvVarGuard appdata_guard("APPDATA", cache_home.path().string()); // Windows keeps its logs here.
+    // Loggers set up before this test would write elsewhere, so this test gets its own.
+    struct RestoreLoggers {
+        std::vector<std::shared_ptr<spdlog::logger>> loggers;
+        std::shared_ptr<spdlog::logger> default_logger = spdlog::default_logger();
+        RestoreLoggers() {
+            for (const char* name : {"core_logger", "db_logger", "ui_logger"}) {
+                if (auto logger = spdlog::get(name)) loggers.push_back(logger);
+                spdlog::drop(name);
+            }
+        }
+        ~RestoreLoggers() {
+            for (const char* name : {"core_logger", "db_logger", "ui_logger"}) spdlog::drop(name);
+            spdlog::set_default_logger(default_logger);
+            for (const auto& logger : loggers) {
+                if (!spdlog::get(logger->name())) spdlog::register_logger(logger);
+            }
+        }
+    } restore_loggers;
+    Logger::setup_loggers();
     auto logger = Logger::get_logger("core_logger");
-    if (!logger) {
-        Logger::setup_loggers();
-        logger = Logger::get_logger("core_logger");
-    }
     REQUIRE(logger != nullptr);
 
     std::string clear_error;
